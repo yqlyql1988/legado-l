@@ -295,6 +295,7 @@
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/reader_bottom_actions"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:baselineAligned="false"
@@ -476,14 +477,6 @@
                         android:textColor="@color/primaryText"
                         android:textSize="12sp" />
                 </LinearLayout>
-
-                <View
-                    android:id="@+id/memo_spacer"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="2"
-                    android:importantForAccessibility="no"
-                    android:visibility="gone" />
 
                 <LinearLayout
                     android:id="@+id/ll_memo"
