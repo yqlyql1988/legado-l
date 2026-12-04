@@ -1,10 +1,12 @@
 package io.legado.app.help
 
 import io.legado.app.data.appDb
+import io.legado.app.data.AppDatabase
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookHighlight
 import io.legado.app.data.entities.Bookmark
+import io.legado.app.data.entities.BookmarkTagOrder
 import io.legado.app.data.entities.HighlightTagOrder
 import io.legado.app.data.entities.ReadingNoteLocation
 import io.legado.app.data.entities.ReadingNoteLocation.Companion.BOOKMARK
@@ -56,11 +58,131 @@ object ReadingNotes {
     fun location(
         legacy: ReadingNoteLocation,
         preferredBookUrl: String? = null,
+    ): ReadingNoteLocation = location(appDb, legacy, preferredBookUrl)
+
+    private fun location(
+        db: AppDatabase,
+        legacy: ReadingNoteLocation,
+        preferredBookUrl: String? = null,
     ): ReadingNoteLocation {
-        val locations = appDb.readingNoteDao.locationsForNote(legacy.kind, legacy.noteTime)
+        val locations = db.readingNoteDao.locationsForNote(legacy.kind, legacy.noteTime)
         return preferredBookUrl?.let { url ->
             locations.firstOrNull { it.bookUrl == url }
         } ?: locations.firstOrNull { it.bookUrl == legacy.bookUrl } ?: legacy
+    }
+
+    /**
+     * Reconnect notes left behind after a book row was deleted and the same work was
+     * added again from another source. The title and author pair is the app's unique
+     * book identity, so all orphaned notes with that pair belong to the new source.
+     */
+    fun adoptDeletedBook(
+        target: Book,
+        chapters: List<BookChapter>,
+        oldName: String = target.name,
+        oldAuthor: String = target.author,
+        oldBookUrl: String = "",
+        db: AppDatabase = appDb,
+    ): Boolean = db.runInTransaction(Callable {
+        adoptDeletedBookInTransaction(db, target, chapters, oldName, oldAuthor, oldBookUrl)
+    })
+
+    /** Same operation for callers that already own a Room transaction. */
+    internal fun adoptDeletedBookInTransaction(
+        db: AppDatabase,
+        target: Book,
+        chapters: List<BookChapter>,
+        oldName: String = target.name,
+        oldAuthor: String = target.author,
+        oldBookUrl: String = "",
+    ): Boolean {
+        val highlights = db.bookHighlightDao.all.filter {
+            it.bookUrl != target.bookUrl && it.bookName == oldName && it.bookAuthor == oldAuthor
+        }
+        val bookmarks = db.bookmarkDao.getByBook(oldName, oldAuthor)
+        if (highlights.isEmpty() && bookmarks.isEmpty()) return false
+
+        val highlightTimes = highlights.mapTo(hashSetOf()) { it.time }
+        val bookmarkTimes = bookmarks.mapTo(hashSetOf()) { it.time }
+        val highlightLocations = if (highlightTimes.isEmpty()) emptyList()
+        else db.readingNoteDao.locationsForNotes(HIGHLIGHT, highlightTimes.toList())
+        val bookmarkLocations = if (bookmarkTimes.isEmpty()) emptyList()
+        else db.readingNoteDao.locationsForNotes(BOOKMARK, bookmarkTimes.toList())
+        val oldUrls = (listOf(oldBookUrl) + highlights.map { it.bookUrl } + highlightLocations.map { it.bookUrl } +
+            bookmarkLocations.map { it.bookUrl }).filter { it.isNotBlank() && it != target.bookUrl }
+            .toSet()
+
+        val previousSources = db.readingNoteDao.sources()
+        val relatedWorkIds = previousSources.filter { it.bookUrl in oldUrls || it.bookUrl == target.bookUrl }
+            .mapTo(hashSetOf()) { it.workId }
+        val workId = previousSources.firstOrNull { it.bookUrl in oldUrls }?.workId
+            ?: previousSources.firstOrNull { it.bookUrl == target.bookUrl }?.workId
+            ?: relatedWorkIds.firstOrNull()
+            ?: UUID.randomUUID().toString()
+        val sourceUrls = (oldUrls + target.bookUrl + previousSources.filter { it.workId == workId }
+            .map { it.bookUrl }).filter(String::isNotBlank).toSet()
+        val now = System.currentTimeMillis()
+        db.readingNoteDao.saveSources(sourceUrls.map {
+            ReadingNoteSource(it, workId, target.bookUrl, now)
+        })
+
+        highlights.forEach { highlight ->
+            val original = location(db, legacy(highlight))
+            if (original.bookUrl.isNotBlank()) db.readingNoteDao.saveLocations(listOf(original))
+            val restored = db.readingNoteDao.locationsForNote(HIGHLIGHT, highlight.time)
+                .firstOrNull { it.bookUrl == target.bookUrl }
+            val candidate = restored ?: original.copy(bookUrl = target.bookUrl, verified = false)
+            val chapter = ReadingNoteChapter.candidate(candidate, chapters)
+            val next = candidate.copy(
+                chapterUrl = chapter?.url.orEmpty(), chapterIndex = chapter?.index ?: -1,
+                chapterName = chapter?.title ?: candidate.chapterName,
+                verified = candidate.verified && chapter != null &&
+                    ReadingNoteChapter.sameUrl(candidate.chapterUrl, chapter.url),
+                updatedAt = now,
+            )
+            db.readingNoteDao.saveLocations(listOf(next))
+            db.bookHighlightDao.update(highlight.copy(
+                bookUrl = target.bookUrl,
+                bookName = target.name,
+                bookAuthor = target.author,
+                chapterUrl = chapter?.url ?: "unresolved:${highlight.time}",
+                chapterIndex = chapter?.index ?: -1,
+                chapterName = chapter?.title ?: highlight.chapterName,
+                chapterPos = next.chapterPos,
+                chapterPosEnd = next.chapterPosEnd,
+                layoutTitleLength = next.layoutTitleLength,
+            ))
+        }
+
+        bookmarks.forEach { bookmark ->
+            val saved = bookmarkLocations.firstOrNull { it.noteTime == bookmark.time }
+            val sourceUrl = saved?.bookUrl ?: oldUrls.firstOrNull() ?: target.bookUrl
+            val original = saved ?: legacy(bookmark, sourceUrl)
+            if (original.bookUrl.isNotBlank()) db.readingNoteDao.saveLocations(listOf(original))
+            val restored = db.readingNoteDao.locationsForNote(BOOKMARK, bookmark.time)
+                .firstOrNull { it.bookUrl == target.bookUrl }
+            val candidate = restored ?: original.copy(bookUrl = target.bookUrl, verified = false)
+            val chapter = ReadingNoteChapter.candidate(candidate, chapters)
+            val next = candidate.copy(
+                chapterUrl = chapter?.url.orEmpty(), chapterIndex = chapter?.index ?: -1,
+                chapterName = chapter?.title ?: candidate.chapterName,
+                verified = candidate.verified && chapter != null &&
+                    ReadingNoteChapter.sameUrl(candidate.chapterUrl, chapter.url),
+                updatedAt = now,
+            )
+            db.readingNoteDao.saveLocations(listOf(next))
+            db.bookmarkDao.update(bookmark.copy(
+                bookName = target.name,
+                bookAuthor = target.author,
+                chapterIndex = chapter?.index ?: bookmark.chapterIndex,
+                chapterName = chapter?.title ?: bookmark.chapterName,
+                chapterPos = next.chapterPos,
+            ))
+        }
+
+        moveHighlightTagOrders(db, oldUrls, target.bookUrl, highlightTimes)
+        moveBookmarkTagOrders(db, oldUrls, target.bookUrl)
+        return true
     }
 
     fun target(legacy: ReadingNoteLocation, chapters: List<BookChapter>): ReadingNoteLocation? {
@@ -265,18 +387,62 @@ object ReadingNotes {
             true
         })
 
-    private fun moveHighlightTagOrders(oldBookUrl: String, newBookUrl: String, time: Long) {
-        if (oldBookUrl.isBlank() || oldBookUrl == newBookUrl) return
-        val tagDao = appDb.highlightTagDao
-        val existing = tagDao.ordersForBook(newBookUrl).mapTo(hashSetOf()) { it.tagId }
-        val oldOrders = tagDao.ordersForBook(oldBookUrl).associateBy { it.tagId }
-        val retained = (tagDao.forBook(oldBookUrl, includeHidden = true).map { it.id } +
-            tagDao.idsForHighlight(time)).distinct().filter { it !in existing }
-        tagDao.upsertOrders(retained.mapIndexed { index, id ->
-            io.legado.app.data.entities.HighlightTagOrder(
-                newBookUrl, id, existing.size + index, oldOrders[id]?.hidden ?: false
-            )
-        })
+    private fun moveHighlightTagOrders(oldBookUrl: String, newBookUrl: String, time: Long) =
+        moveHighlightTagOrders(appDb, setOf(oldBookUrl), newBookUrl, setOf(time))
+
+    private fun moveHighlightTagOrders(
+        db: AppDatabase,
+        oldBookUrls: Collection<String>,
+        newBookUrl: String,
+        highlightTimes: Collection<Long>,
+    ) {
+        val oldUrls = oldBookUrls.filter { it.isNotBlank() && it != newBookUrl }.distinct()
+        if (oldUrls.isEmpty()) return
+        val tagDao = db.highlightTagDao
+        val existing = tagDao.ordersForBook(newBookUrl).associateBy { it.tagId }.toMutableMap()
+        var nextOrder = existing.values.maxOfOrNull { it.sortOrder }?.plus(1) ?: 0
+        val additions = ArrayList<HighlightTagOrder>()
+        oldUrls.forEach { oldUrl ->
+            val oldOrders = tagDao.ordersForBook(oldUrl).associateBy { it.tagId }
+            val retained = (tagDao.forBook(oldUrl, includeHidden = true).map { it.id } +
+                highlightTimes.flatMap { tagDao.idsForHighlight(it) }).distinct()
+            retained.forEach { id ->
+                if (id !in existing) {
+                    val order = HighlightTagOrder(
+                        newBookUrl, id, nextOrder++, oldOrders[id]?.hidden ?: false
+                    )
+                    existing[id] = order
+                    additions.add(order)
+                }
+            }
+        }
+        if (additions.isNotEmpty()) tagDao.upsertOrders(additions)
+    }
+
+    private fun moveBookmarkTagOrders(
+        db: AppDatabase,
+        oldBookUrls: Collection<String>,
+        newBookUrl: String,
+    ) {
+        val oldUrls = oldBookUrls.filter { it.isNotBlank() && it != newBookUrl }.distinct()
+        if (oldUrls.isEmpty()) return
+        val tagDao = db.bookmarkTagDao
+        val existing = tagDao.ordersForBook(newBookUrl).associateBy { it.tagId }.toMutableMap()
+        var nextOrder = existing.values.maxOfOrNull { it.sortOrder }?.plus(1) ?: 0
+        val additions = ArrayList<BookmarkTagOrder>()
+        oldUrls.forEach { oldUrl ->
+            val oldOrders = tagDao.ordersForBook(oldUrl).associateBy { it.tagId }
+            oldOrders.keys.forEach { id ->
+                if (id !in existing) {
+                    val order = BookmarkTagOrder(
+                        newBookUrl, id, nextOrder++, oldOrders[id]?.hidden ?: false
+                    )
+                    existing[id] = order
+                    additions.add(order)
+                }
+            }
+        }
+        if (additions.isNotEmpty()) tagDao.upsertOrders(additions)
     }
 
     /** Called in the same transaction as the explicit source change, before old chapters are removed. */
@@ -346,14 +512,9 @@ object ReadingNotes {
             appDb.bookmarkDao.updateBookMetadata(oldBook.name, oldBook.author, newBook.name, newBook.author)
         }
         // Tag IDs and links stay intact. Retain source-local label availability in the new source.
-        val tagDao = appDb.highlightTagDao
-        val existing = tagDao.ordersForBook(newBook.bookUrl).mapTo(hashSetOf()) { it.tagId }
-        val oldOrders = tagDao.ordersForBook(oldBook.bookUrl).associateBy { it.tagId }
-        val retained = (tagDao.forBook(oldBook.bookUrl, includeHidden = true).map { it.id } +
-            highlights.flatMap { tagDao.idsForHighlight(it.time) }).distinct().filter { it !in existing }
-        tagDao.upsertOrders(retained.mapIndexed { index, id ->
-            HighlightTagOrder(newBook.bookUrl, id, existing.size + index, oldOrders[id]?.hidden ?: false)
-        })
+        moveHighlightTagOrders(appDb, setOf(oldBook.bookUrl), newBook.bookUrl,
+            highlights.map { it.time })
+        moveBookmarkTagOrders(appDb, setOf(oldBook.bookUrl), newBook.bookUrl)
     }
 
     /** Extension files are merged, never cleared just because an older backup lacks them. */

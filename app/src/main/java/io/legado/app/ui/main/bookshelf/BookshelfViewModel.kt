@@ -15,6 +15,7 @@ import io.legado.app.data.entities.BookSourcePart
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.book.savePreservingCustomCoverUrl
 import io.legado.app.help.book.update
+import io.legado.app.help.ReadingNotes
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.help.http.decompressed
@@ -117,6 +118,7 @@ class BookshelfViewModel(application: Application) : BaseViewModel(application) 
                         it.group = mergeBookGroupForUrlAdd(it.group, groupId)
                         it.order = appDb.bookDao.minOrder - 1
                         it.savePreservingCustomCoverUrl()
+                        ReadingNotes.adoptDeletedBook(it, emptyList())
                     }
                     successCount++
                     addBookProgressLiveData.postValue(successCount)

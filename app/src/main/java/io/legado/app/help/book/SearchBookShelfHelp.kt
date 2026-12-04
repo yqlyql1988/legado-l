@@ -4,6 +4,7 @@ import io.legado.app.constant.BookType
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.SearchBook
+import io.legado.app.help.ReadingNotes
 
 object SearchBookShelfHelp {
 
@@ -35,6 +36,9 @@ object SearchBookShelfHelp {
         appDb.runInTransaction {
             result = addLoadedBooksToShelf(books, AppStore)
         }
+        // Search results do not carry a chapter list. Reconnect the legacy notes now;
+        // the next locator scan will resolve their positions after the TOC is loaded.
+        result.addedBooks.forEach { ReadingNotes.adoptDeletedBook(it, emptyList()) }
         return result
     }
 

@@ -54,6 +54,9 @@
     <string name="reading_note_task_accepted">已采用当前正文，备注、标签和样式已保留</string>
     <string name="reading_note_task_accept_failed">保存当前正文失败，请重试</string>
     <string name="reading_note_task_book_unavailable">原书记录不可用</string>
+    <string name="reading_note_task_adopt">关联到当前书籍</string>
+    <string name="reading_note_task_adopt_title">选择要接续阅读笔记的书籍</string>
+    <string name="reading_note_task_adopted">阅读笔记已关联，备注和标签已保留</string>
     <string name="reading_note_task_local_file_unavailable">本地文件不可用</string>
     <string name="reading_note_task_toc_unavailable">目录无法获取</string>
     <string name="reading_note_task_chapter_not_found">章节不存在</string>

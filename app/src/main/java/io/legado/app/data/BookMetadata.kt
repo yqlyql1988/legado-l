@@ -1,6 +1,7 @@
 package io.legado.app.data
 
 import io.legado.app.data.entities.Book
+import io.legado.app.help.ReadingNotes
 
 /** Save the edit and its related identities atomically; leave everything intact on failure. */
 internal fun AppDatabase.saveEditedBook(book: Book, syncMetadata: Boolean): Book {
@@ -8,6 +9,15 @@ internal fun AppDatabase.saveEditedBook(book: Book, syncMetadata: Boolean): Book
     runInTransaction {
         val oldBook = checkNotNull(bookDao.getBook(book.bookUrl)) { "Book no longer exists" }
         original = oldBook
+        // A deleted source may have left notes with the old title/author. Reconnect
+        // those notes to this surviving book before applying the new metadata.
+        ReadingNotes.adoptDeletedBookInTransaction(
+            this,
+            oldBook,
+            bookChapterDao.getChapterList(oldBook.bookUrl),
+            oldBook.name,
+            oldBook.author,
+        )
         bookDao.update(oldBook.copy().apply { applyEditedMetadata(book) })
         bookHighlightDao.updateBookMetadata(book.bookUrl, book.name, book.author)
         if (oldBook.name != book.name || oldBook.author != book.author) {
