@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.database.ContentObserver
 import android.graphics.PorterDuff
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.provider.Settings
@@ -17,10 +18,14 @@ import android.view.ViewGroup
 import android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
 import android.view.animation.Animation
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Space
 import android.widget.SeekBar
+import android.widget.TextView
 import androidx.constraintlayout.widget.ConstraintSet
+import androidx.appcompat.widget.AppCompatImageView
+import com.google.android.material.floatingactionbutton.FloatingActionButton
 import androidx.core.view.doOnLayout
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
@@ -114,6 +119,9 @@ class ReadMenu @JvmOverloads constructor(
         .setPressedColor(ColorUtils.darkenColor(bgColor))
         .create()
     private var onMenuOutEnd: (() -> Unit)? = null
+    private var autoPageActive = false
+    private var topBarActions: Map<String, FloatingActionButton> = emptyMap()
+    private var bottomBarActions: Map<String, BottomActionViews> = emptyMap()
     private val showBrightnessView
         get() = context.getPrefBoolean(
             PreferKey.showBrightnessView,
@@ -247,40 +255,35 @@ class ReadMenu @JvmOverloads constructor(
         configureReaderBars()
     }
 
-    /** Rebuild both action rows from the user's ordered configuration. */
+    private data class BottomActionViews(
+        val root: LinearLayout,
+        val icon: ImageView,
+        val label: TextView
+    )
+
+    /** Rebuild both action rows using the visual style of their target row. */
     private fun configureReaderBars() {
         val config = loadReaderMenuConfig(context)
-        val topViews = mapOf(
-            "search" to binding.fabSearch,
-            "autoPage" to binding.fabAutoPage,
-            "replaceRule" to binding.fabReplaceRule,
-            "nightTheme" to binding.fabNightTheme
-        )
-        val bottomViews = mapOf(
-            "catalog" to binding.llCatalog,
-            "readAloud" to binding.llReadAloud,
-            "font" to binding.llFont,
-            "setting" to binding.llSetting,
-            "memo" to binding.llMemo
-        )
-        // Both rows draw from one pool. An action keeps its original visual
-        // control when moved, so every configured key remains clickable.
-        val actionViews = topViews + bottomViews
-        actionViews.values.forEach { view ->
-            (view.parent as? ViewGroup)?.removeView(view)
-        }
+        topBarActions = config.top.mapNotNull { key ->
+            ReaderBarItem.byKey[key]?.let { it.key to createTopAction(it) }
+        }.toMap()
+        bottomBarActions = config.bottom.mapNotNull { key ->
+            ReaderBarItem.byKey[key]?.let { item ->
+                val views = createBottomAction(item)
+                item.key to views
+            }
+        }.toMap()
+
         binding.llFloatingButton.removeAllViews()
-        val topItems = config.top.mapNotNull { key -> actionViews[key] }
-        topItems.forEachIndexed { index, view ->
+        topBarActions.values.forEachIndexed { index, view ->
             if (index == 0) binding.llFloatingButton.addView(
                 Space(context),
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
             )
-            view.visibility = VISIBLE
             binding.llFloatingButton.addView(
                 view,
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    setMargins(4.dpToPx(), 0, 4.dpToPx(), 0)
+                    setMargins(16.dpToPx(), 0, 16.dpToPx(), 0)
                 }
             )
             binding.llFloatingButton.addView(
@@ -288,17 +291,109 @@ class ReadMenu @JvmOverloads constructor(
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
             )
         }
-        binding.llFloatingButton.isVisible = topItems.isNotEmpty()
+        binding.llFloatingButton.isVisible = topBarActions.isNotEmpty()
 
         binding.readerBottomActions.removeAllViews()
-        config.bottom.mapNotNull { key -> actionViews[key] }.forEach { view ->
-            view.visibility = VISIBLE
+        bottomBarActions.values.forEach { action ->
             binding.readerBottomActions.addView(
-                view,
+                action.root,
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             )
         }
         binding.readerBottomActions.isVisible = config.bottom.isNotEmpty()
+    }
+
+    private fun createTopAction(item: ReaderBarItem): FloatingActionButton {
+        return FloatingActionButton(context).apply {
+            size = FloatingActionButton.SIZE_MINI
+            elevation = 2.dpToPx().toFloat()
+            backgroundTintList = bottomBackgroundList
+            setColorFilter(textColor)
+            contentDescription = context.getString(item.titleRes)
+            tooltipText = contentDescription
+            setImageResource(
+                when {
+                    item == ReaderBarItem.AutoPage && autoPageActive -> R.drawable.ic_auto_page_stop
+                    item == ReaderBarItem.NightTheme && AppConfig.isNightTheme -> R.drawable.ic_daytime
+                    else -> item.iconRes
+                }
+            )
+            setOnClickListener { performReaderBarAction(item) }
+            if (item == ReaderBarItem.ReadAloud) {
+                setOnLongClickListener {
+                    runMenuOut { callBack.showReadAloudDialog() }
+                    true
+                }
+            }
+        }
+    }
+
+    private fun createBottomAction(item: ReaderBarItem): BottomActionViews {
+        val root = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            minimumHeight = 48.dpToPx()
+            setPadding(0, 0, 0, 7.dpToPx())
+            background = selectableBackground()
+            contentDescription = context.getString(item.titleRes)
+            setOnClickListener { performReaderBarAction(item) }
+            if (item == ReaderBarItem.ReadAloud) {
+                setOnLongClickListener {
+                    runMenuOut { callBack.showReadAloudDialog() }
+                    true
+                }
+            }
+        }
+        val icon = AppCompatImageView(context).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                20.dpToPx()
+            )
+            setImageResource(item.iconRes)
+            setColorFilter(textColor, PorterDuff.Mode.SRC_IN)
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        val label = TextView(context).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = 3.dpToPx() }
+            gravity = Gravity.CENTER
+            ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
+            isSingleLine = true
+            setText(item.titleRes)
+            setTextColor(textColor)
+            textSize = 12f
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        root.addView(icon)
+        root.addView(label)
+        return BottomActionViews(root, icon, label)
+    }
+
+    private fun selectableBackground(): Drawable? {
+        val attrs = context.obtainStyledAttributes(intArrayOf(android.R.attr.selectableItemBackgroundBorderless))
+        return attrs.getDrawable(0)?.constantState?.newDrawable()?.mutate().also { attrs.recycle() }
+    }
+
+    private fun performReaderBarAction(item: ReaderBarItem) {
+        when (item) {
+            ReaderBarItem.Search -> runMenuOut { callBack.openSearchActivity(null) }
+            ReaderBarItem.AutoPage -> runMenuOut { callBack.autoPage() }
+            ReaderBarItem.ReplaceRule -> callBack.openReplaceRule()
+            ReaderBarItem.NightTheme -> {
+                AppConfig.isNightTheme = !AppConfig.isNightTheme
+                ThemeConfig.applyDayNight(context)
+            }
+            ReaderBarItem.Catalog -> runMenuOut { callBack.openChapterList() }
+            ReaderBarItem.ReadAloud -> runMenuOut {
+                if (BaseReadAloudService.isRun) callBack.showReadAloudDialog()
+                else callBack.onClickReadAloud()
+            }
+            ReaderBarItem.Font -> runMenuOut { callBack.showReadStyle() }
+            ReaderBarItem.Setting -> runMenuOut { callBack.showMoreSetting() }
+            ReaderBarItem.Memo -> runMenuOut { callBack.showBookMemo() }
+        }
     }
 
     fun reset() {
@@ -780,15 +875,29 @@ class ReadMenu @JvmOverloads constructor(
         binding.seekReadPage.progress = seek
     }
 
-    fun setAutoPage(autoPage: Boolean) = binding.run {
-        if (autoPage) {
-            fabAutoPage.setImageResource(R.drawable.ic_auto_page_stop)
-            fabAutoPage.contentDescription = context.getString(R.string.auto_next_page_stop)
-        } else {
-            fabAutoPage.setImageResource(R.drawable.ic_auto_page)
-            fabAutoPage.contentDescription = context.getString(R.string.auto_next_page)
+    fun setAutoPage(autoPage: Boolean) {
+        autoPageActive = autoPage
+        binding.fabAutoPage.apply {
+            setImageResource(if (autoPage) R.drawable.ic_auto_page_stop else R.drawable.ic_auto_page)
+            contentDescription = context.getString(
+                if (autoPage) R.string.auto_next_page_stop else R.string.auto_next_page
+            )
+            setColorFilter(textColor)
         }
-        fabAutoPage.setColorFilter(textColor)
+        topBarActions["autoPage"]?.apply {
+            setImageResource(if (autoPage) R.drawable.ic_auto_page_stop else R.drawable.ic_auto_page)
+            contentDescription = context.getString(
+                if (autoPage) R.string.auto_next_page_stop else R.string.auto_next_page
+            )
+            tooltipText = contentDescription
+            setColorFilter(textColor)
+        }
+        bottomBarActions["autoPage"]?.apply {
+            icon.setImageResource(if (autoPage) R.drawable.ic_auto_page_stop else R.drawable.ic_auto_page)
+            label.setText(if (autoPage) R.string.auto_next_page_stop else R.string.auto_next_page)
+            icon.setColorFilter(textColor, PorterDuff.Mode.SRC_IN)
+            label.setTextColor(textColor)
+        }
     }
 
     private fun upBrightnessVwPos() {

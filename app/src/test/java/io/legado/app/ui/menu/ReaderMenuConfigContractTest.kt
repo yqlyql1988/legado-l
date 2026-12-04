@@ -66,10 +66,10 @@ class ReaderMenuConfigContractTest {
     @Test
     fun actionBarsShareOneViewPool() {
         val source = read("src/main/java/io/legado/app/ui/book/read/ReadMenu.kt")
-        assertTrue(source.contains("val actionViews = topViews + bottomViews"))
-        assertTrue(source.contains("config.top.mapNotNull { key -> actionViews[key] }"))
-        assertTrue(source.contains("config.bottom.mapNotNull { key -> actionViews[key] }"))
-        assertTrue(source.contains("(view.parent as? ViewGroup)?.removeView(view)"))
+        assertTrue(source.contains("topBarActions = config.top.mapNotNull"))
+        assertTrue(source.contains("bottomBarActions = config.bottom.mapNotNull"))
+        assertTrue(source.contains("createTopAction(it)"))
+        assertTrue(source.contains("createBottomAction(item)"))
     }
 
     private fun read(path: String): String {
