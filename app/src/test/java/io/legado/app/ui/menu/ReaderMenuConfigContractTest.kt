@@ -63,6 +63,14 @@ class ReaderMenuConfigContractTest {
         assertTrue(backupConfig.contains("PreferKey.readerMenuConfig"))
     }
 
+    @Test
+    fun actionBarsShareOneViewPool() {
+        val source = read("src/main/java/io/legado/app/ui/book/read/ReadMenu.kt")
+        assertTrue(source.contains("val actionViews = topViews + bottomViews"))
+        assertTrue(source.contains("config.top.mapNotNull { key -> actionViews[key] }"))
+        assertTrue(source.contains("config.bottom.mapNotNull { key -> actionViews[key] }"))
+    }
+
     private fun read(path: String): String {
         return sequenceOf(File(path), File("app/$path"))
             .firstOrNull(File::isFile)

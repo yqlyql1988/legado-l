@@ -256,8 +256,18 @@ class ReadMenu @JvmOverloads constructor(
             "replaceRule" to binding.fabReplaceRule,
             "nightTheme" to binding.fabNightTheme
         )
+        val bottomViews = mapOf(
+            "catalog" to binding.llCatalog,
+            "readAloud" to binding.llReadAloud,
+            "font" to binding.llFont,
+            "setting" to binding.llSetting,
+            "memo" to binding.llMemo
+        )
+        // Both rows draw from one pool. An action keeps its original visual
+        // control when moved, so every configured key remains clickable.
+        val actionViews = topViews + bottomViews
         binding.llFloatingButton.removeAllViews()
-        val topItems = config.top.mapNotNull { key -> topViews[key] }
+        val topItems = config.top.mapNotNull { key -> actionViews[key] }
         topItems.forEachIndexed { index, view ->
             if (index == 0) binding.llFloatingButton.addView(
                 Space(context),
@@ -277,15 +287,8 @@ class ReadMenu @JvmOverloads constructor(
         }
         binding.llFloatingButton.isVisible = topItems.isNotEmpty()
 
-        val bottomViews = mapOf(
-            "catalog" to binding.llCatalog,
-            "readAloud" to binding.llReadAloud,
-            "font" to binding.llFont,
-            "setting" to binding.llSetting,
-            "memo" to binding.llMemo
-        )
         binding.readerBottomActions.removeAllViews()
-        config.bottom.mapNotNull { key -> bottomViews[key] }.forEach { view ->
+        config.bottom.mapNotNull { key -> actionViews[key] }.forEach { view ->
             view.visibility = VISIBLE
             binding.readerBottomActions.addView(
                 view,
