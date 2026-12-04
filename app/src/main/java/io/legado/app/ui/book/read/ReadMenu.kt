@@ -308,6 +308,7 @@ class ReadMenu @JvmOverloads constructor(
             size = FloatingActionButton.SIZE_MINI
             elevation = 2.dpToPx().toFloat()
             backgroundTintList = bottomBackgroundList
+            imageTintList = ColorStateList.valueOf(textColor)
             setColorFilter(textColor)
             contentDescription = context.getString(item.titleRes)
             tooltipText = contentDescription
@@ -318,6 +319,7 @@ class ReadMenu @JvmOverloads constructor(
                     else -> item.iconRes
                 }
             )
+            imageTintList = ColorStateList.valueOf(textColor)
             setOnClickListener { performReaderBarAction(item) }
             if (item == ReaderBarItem.ReadAloud) {
                 setOnLongClickListener {
@@ -890,6 +892,7 @@ class ReadMenu @JvmOverloads constructor(
                 if (autoPage) R.string.auto_next_page_stop else R.string.auto_next_page
             )
             tooltipText = contentDescription
+            imageTintList = ColorStateList.valueOf(textColor)
             setColorFilter(textColor)
         }
         bottomBarActions["autoPage"]?.apply {
