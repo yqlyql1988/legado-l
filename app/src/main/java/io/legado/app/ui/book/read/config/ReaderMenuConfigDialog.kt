@@ -25,6 +25,7 @@ import io.legado.app.ui.book.read.loadReaderMenuConfig
 import io.legado.app.ui.book.read.saveReaderMenuConfig
 import io.legado.app.ui.widget.recycler.ItemTouchCallback
 import io.legado.app.ui.widget.recycler.VerticalDivider
+import io.legado.app.ui.widget.popupActionMenu
 import io.legado.app.utils.applyTint
 import io.legado.app.utils.gone
 import io.legado.app.utils.setLayout
@@ -123,6 +124,16 @@ class ReaderMenuConfigDialog : BaseDialogFragment(R.layout.dialog_recycler_view)
         adapter.persist()
     }
 
+    private fun moveBarEntry(position: Int, target: Int) {
+        val entry = adapter.getItem(position) as? Entry ?: return
+        if (entry.zone !in ZONE_TOP..ZONE_HIDDEN || entry.zone == target) return
+        val zones = splitZones()
+        zones[entry.zone].removeAll { it.key == entry.key }
+        zones[target].add(entry.copy(zone = target))
+        adapter.setItems(rowsOf(configFromZones(zones)))
+        adapter.persist()
+    }
+
     private fun configFromZones(zones: Array<MutableList<Entry>>): ReaderMenuConfig {
         val current = loadReaderMenuConfig(requireContext())
         return current.copy(
@@ -178,9 +189,7 @@ class ReaderMenuConfigDialog : BaseDialogFragment(R.layout.dialog_recycler_view)
                     val targetRes = when (item.zone) {
                         ZONE_OVERFLOW_PRIMARY -> R.string.reader_menu_move_more
                         ZONE_OVERFLOW_MORE -> R.string.reader_menu_move_primary
-                        ZONE_TOP -> R.string.reader_bar_move_bottom
-                        ZONE_BOTTOM -> R.string.reader_bar_move_hidden
-                        else -> R.string.reader_bar_move_top
+                        else -> R.string.reader_bar_choose_zone
                     }
                     binding.ivMove.contentDescription = context.getString(targetRes)
                     binding.ivMove.setImageResource(
@@ -195,7 +204,29 @@ class ReaderMenuConfigDialog : BaseDialogFragment(R.layout.dialog_recycler_view)
         override fun registerListener(holder: ItemViewHolder, binding: ItemTextSelectMenuConfigBinding) {
             binding.ivMove.setOnClickListener {
                 val position = holder.bindingAdapterPosition
-                if (position != RecyclerView.NO_POSITION) moveAcrossDivider(position)
+                if (position == RecyclerView.NO_POSITION) return@setOnClickListener
+                val entry = getItem(position) as? Entry ?: return@setOnClickListener
+                if (entry.zone < ZONE_TOP) {
+                    moveAcrossDivider(position)
+                } else {
+                    popupActionMenu(context) {
+                        item(context.getString(R.string.reader_bar_zone_top), "top",
+                            entry.zone != ZONE_TOP)
+                        item(context.getString(R.string.reader_bar_zone_bottom), "bottom",
+                            entry.zone != ZONE_BOTTOM)
+                        item(context.getString(R.string.reader_bar_zone_hidden), "hidden",
+                            entry.zone != ZONE_HIDDEN)
+                    }.show(binding.ivMove) { target ->
+                        moveBarEntry(
+                            position,
+                            when (target) {
+                                "top" -> ZONE_TOP
+                                "bottom" -> ZONE_BOTTOM
+                                else -> ZONE_HIDDEN
+                            }
+                        )
+                    }
+                }
             }
             binding.ivDrag.setOnTouchListener { _, event ->
                 if (event.actionMasked == MotionEvent.ACTION_DOWN) itemTouchHelper.startDrag(holder)

@@ -1761,6 +1761,7 @@
     <string name="reader_bar_move_bottom">Move to bottom action bar</string>
     <string name="reader_bar_move_hidden">Hide action</string>
     <string name="reader_bar_move_top">Move to top action bar</string>
+    <string name="reader_bar_choose_zone">Choose action bar</string>
     <string name="js_source_new">新建 JS 书源</string>
     <string name="js_source_edit">编辑 JS 书源</string>
     <string name="js_source_badge">JS</string>

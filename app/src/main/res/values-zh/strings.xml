@@ -1647,6 +1647,7 @@
     <string name="reader_bar_move_bottom">移至底部操作栏</string>
     <string name="reader_bar_move_hidden">隐藏操作</string>
     <string name="reader_bar_move_top">移至顶部操作栏</string>
+    <string name="reader_bar_choose_zone">选择操作栏</string>
     <string name="audio_cache_select_folder">选择音频缓存文件夹</string>
     <string name="audio_cache_range">缓存章节范围</string>
     <string name="audio_cache_clear_current_chapter">清除本章缓存</string>

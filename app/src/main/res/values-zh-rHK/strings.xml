@@ -1375,6 +1375,7 @@
     <string name="reader_bar_move_bottom">移至底部操作列</string>
     <string name="reader_bar_move_hidden">隱藏操作</string>
     <string name="reader_bar_move_top">移至頂部操作列</string>
+    <string name="reader_bar_choose_zone">選擇操作列</string>
     <string name="live_update_notifications">即時更新通知</string>
     <string name="live_update_notifications_summary">在 Android 16 上將系統允許的進度通知提升為即時更新</string>
     <string name="show_explore_categories">顯示全部分類</string>
