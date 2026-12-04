@@ -1635,6 +1635,7 @@ class ReadBookActivity : BaseReadBookActivity(),
 
     fun refreshReaderMenu() {
         invalidateOptionsMenu()
+        binding.readMenu.refreshActionBars()
     }
 
     private fun speak(text: String) {

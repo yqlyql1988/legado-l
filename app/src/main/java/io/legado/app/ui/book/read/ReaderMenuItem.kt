@@ -8,6 +8,8 @@ import io.legado.app.constant.PreferKey
 import io.legado.app.help.ReaderMenuConfig
 import io.legado.app.utils.getPrefString
 import io.legado.app.utils.putPrefString
+import io.legado.app.utils.getPrefBoolean
+import io.legado.app.utils.putPrefBoolean
 
 /** Stable logical actions exposed by the reader overflow menu. */
 enum class ReaderMenuItem(
@@ -69,7 +71,19 @@ fun loadReaderMenuConfig(context: Context): ReaderMenuConfig {
         saveReaderMenuConfig(context, config)
         return config
     }
-    return ReaderMenuConfig.fromJson(json).normalized()
+    val config = ReaderMenuConfig.fromJson(json).normalized()
+    if (context.getPrefBoolean(PreferKey.showBookMemo, false) &&
+        "memo" !in config.top && "memo" !in config.bottom
+    ) {
+        val migrated = config.copy(
+            bottom = config.bottom + "memo",
+            hidden = config.hidden.filterNot { it == "memo" }
+        )
+        saveReaderMenuConfig(context, migrated)
+        context.putPrefBoolean(PreferKey.showBookMemo, false)
+        return migrated
+    }
+    return config
 }
 
 fun saveReaderMenuConfig(context: Context, config: ReaderMenuConfig) {

@@ -12,9 +12,13 @@ import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
 import android.view.animation.Animation
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.Space
 import android.widget.SeekBar
 import androidx.constraintlayout.widget.ConstraintSet
 import androidx.core.view.doOnLayout
@@ -240,11 +244,64 @@ class ReadMenu @JvmOverloads constructor(
          * 确保视图不被导航栏遮挡
          */
         applyNavigationBarPadding()
+        configureReaderBars()
+    }
+
+    /** Rebuild both action rows from the user's ordered configuration. */
+    private fun configureReaderBars() {
+        val config = loadReaderMenuConfig(context)
+        val topViews = mapOf(
+            "search" to binding.fabSearch,
+            "autoPage" to binding.fabAutoPage,
+            "replaceRule" to binding.fabReplaceRule,
+            "nightTheme" to binding.fabNightTheme
+        )
+        binding.llFloatingButton.removeAllViews()
+        val topItems = config.top.mapNotNull { key -> topViews[key] }
+        topItems.forEachIndexed { index, view ->
+            if (index == 0) binding.llFloatingButton.addView(
+                Space(context),
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+            )
+            view.visibility = VISIBLE
+            binding.llFloatingButton.addView(
+                view,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    setMargins(4.dpToPx(), 0, 4.dpToPx(), 0)
+                }
+            )
+            binding.llFloatingButton.addView(
+                Space(context),
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+            )
+        }
+        binding.llFloatingButton.isVisible = topItems.isNotEmpty()
+
+        val bottomViews = mapOf(
+            "catalog" to binding.llCatalog,
+            "readAloud" to binding.llReadAloud,
+            "font" to binding.llFont,
+            "setting" to binding.llSetting,
+            "memo" to binding.llMemo
+        )
+        binding.readerBottomActions.removeAllViews()
+        config.bottom.mapNotNull { key -> bottomViews[key] }.forEach { view ->
+            view.visibility = VISIBLE
+            binding.readerBottomActions.addView(
+                view,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            )
+        }
+        binding.readerBottomActions.isVisible = config.bottom.isNotEmpty()
     }
 
     fun reset() {
         upColorConfig()
         initView(true)
+    }
+
+    fun refreshActionBars() {
+        configureReaderBars()
     }
 
     fun refreshMenuColorFilter() {
@@ -367,9 +424,7 @@ class ReadMenu @JvmOverloads constructor(
     }
 
     fun runMenuIn(anim: Boolean = !AppConfig.isEInkMode) {
-        val showMemo = context.getPrefBoolean(PreferKey.showBookMemo, false)
-        binding.llMemo.isVisible = showMemo
-        binding.memoSpacer.isVisible = showMemo
+        configureReaderBars()
         callBack.onMenuShow()
         this.visible()
         binding.titleBar.visible()
