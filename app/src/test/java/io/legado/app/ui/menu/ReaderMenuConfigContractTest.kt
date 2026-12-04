@@ -26,7 +26,7 @@ class ReaderMenuConfigContractTest {
     }
 
     @Test
-    fun readerConfigSupportsSelectAllSlideSelectionAndReorder() {
+    fun readerConfigSupportsOverflowAndUnifiedActionBarPlacement() {
         val source = read(
             "src/main/java/io/legado/app/ui/book/read/config/ReaderMenuConfigDialog.kt"
         )
@@ -34,23 +34,22 @@ class ReaderMenuConfigContractTest {
             "R.id.menu_reader_select_all",
             "R.id.menu_reader_select_none",
             "R.id.menu_reader_reset",
-            "DragSelectTouchHelper",
-            ".activeSlideSelect()",
             "ItemTouchHelper",
-            "SimpleCallback",
-            "swapWithinGroup",
             "swapItem(srcPosition, targetPosition)",
-            "canDropOver",
-            "source.primary == target.primary",
-            "regroupAndPersist",
-            "setOnUserCheckedChangeListener",
             "ivDrag",
             "startDrag(holder)",
             "event.actionMasked == MotionEvent.ACTION_DOWN",
-            "saveReaderMenuConfig"
+            "saveReaderMenuConfig",
+            "ReaderBarItem",
+            "ZONE_TOP",
+            "ZONE_BOTTOM",
+            "ZONE_HIDDEN",
+            "popupActionMenu(context)",
+            "moveBarEntry"
         ).forEach { expected -> assertTrue("missing $expected", source.contains(expected)) }
-        assertTrue(source.contains("val orderedKeys = config.primary + config.more"))
-        assertTrue(source.contains("orderedKeys.mapNotNull"))
+        assertTrue(source.contains("config.top"))
+        assertTrue(source.contains("config.bottom"))
+        assertTrue(source.contains("config.hidden"))
     }
 
     @Test
