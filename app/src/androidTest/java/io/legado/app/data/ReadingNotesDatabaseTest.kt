@@ -163,6 +163,73 @@ class ReadingNotesDatabaseTest {
         }
     }
 
+    @Test fun deletedBookNotesReconnectByNameAuthorAndKeepBothLabelOrders() {
+        val id = UUID.randomUUID().toString()
+        val old = Book(bookUrl = "deleted-old-$id", name = "接续书", author = "作者", totalChapterNum = 1)
+        val target = old.copy(bookUrl = "readded-new-$id", origin = "new-source")
+        val chapter = BookChapter(bookUrl = target.bookUrl, url = "new/chapter", index = 0, title = "第一章")
+        val highlight = BookHighlight(
+            time = 1001, bookUrl = old.bookUrl, bookName = old.name, bookAuthor = old.author,
+            chapterUrl = "old/chapter", chapterIndex = 0, chapterName = "第一章",
+            chapterPos = 4, chapterPosEnd = 9, bookText = "旧摘录", note = "保留备注",
+        )
+        val bookmark = Bookmark(
+            time = 1002, bookName = old.name, bookAuthor = old.author,
+            chapterIndex = 0, chapterPos = 6, chapterName = "第一章", bookText = "旧书签",
+            content = "保留书签备注",
+        )
+        val highlightTag = HighlightTag("deleted-highlight-$id", "高亮标签", bookUrl = old.bookUrl)
+        val bookmarkTag = HighlightTag("deleted-bookmark-$id", "书签标签", bookUrl = old.bookUrl)
+        try {
+            appDb.bookDao.insert(old)
+            appDb.bookHighlightDao.insert(highlight)
+            appDb.bookmarkDao.insert(bookmark)
+            appDb.highlightTagDao.saveTag(highlightTag)
+            appDb.highlightTagDao.toggle(highlight.time, highlightTag.id)
+            appDb.highlightTagDao.saveOrder(old.bookUrl, listOf(highlightTag.id))
+            appDb.bookmarkTagDao.upsertOrders(listOf(BookmarkTagOrder(old.bookUrl, bookmarkTag.id, 0)))
+            appDb.highlightTagDao.upsertTags(listOf(bookmarkTag))
+            appDb.bookmarkTagDao.saveLinks(bookmark.time, old.bookUrl, listOf(bookmarkTag.id))
+            appDb.bookDao.delete(old)
+            appDb.bookDao.insert(target)
+            appDb.bookChapterDao.insert(chapter)
+
+            assertTrue(ReadingNotes.adoptDeletedBook(target, listOf(chapter)))
+
+            val movedHighlight = appDb.bookHighlightDao.getByBook(target.bookUrl).single()
+            assertEquals(target.name, movedHighlight.bookName)
+            assertEquals(target.author, movedHighlight.bookAuthor)
+            assertEquals(target.bookUrl, movedHighlight.bookUrl)
+            assertEquals(target.name, appDb.bookmarkDao.all.single().bookName)
+            assertEquals(target.author, appDb.bookmarkDao.all.single().bookAuthor)
+            assertEquals(target.bookUrl,
+                appDb.readingNoteDao.locationsForNote("highlight", highlight.time)
+                    .single { it.bookUrl == target.bookUrl }.bookUrl)
+            assertEquals(target.bookUrl,
+                appDb.readingNoteDao.locationsForNote("bookmark", bookmark.time)
+                    .single { it.bookUrl == target.bookUrl }.bookUrl)
+            assertEquals(listOf(highlightTag.id), appDb.highlightTagDao.ordersForBook(target.bookUrl)
+                .map { it.tagId })
+            assertEquals(listOf(bookmarkTag.id), appDb.bookmarkTagDao.ordersForBook(target.bookUrl)
+                .map { it.tagId })
+
+            val renamed = target.copy(name = "改名后", author = "新作者")
+            appDb.bookDao.update(renamed)
+            appDb.bookHighlightDao.updateBookMetadata(target.bookUrl, renamed.name, renamed.author)
+            appDb.bookmarkDao.updateBookMetadata(target.name, target.author, renamed.name, renamed.author)
+            assertEquals(renamed.name, appDb.bookHighlightDao.getByBook(target.bookUrl).single().bookName)
+            assertEquals(renamed.name, appDb.bookmarkDao.all.single().bookName)
+        } finally {
+            appDb.highlightTagDao.deleteTags(listOf(highlightTag, bookmarkTag))
+            appDb.bookHighlightDao.delete(highlight)
+            appDb.bookmarkDao.delete(bookmark)
+            appDb.readingNoteDao.deleteLocations("highlight", listOf(highlight.time))
+            appDb.readingNoteDao.deleteLocations("bookmark", listOf(bookmark.time))
+            appDb.readingNoteDao.deleteSources(listOf(old.bookUrl, target.bookUrl))
+            appDb.bookDao.delete(old, target)
+        }
+    }
+
     @Test fun oldBackupPreservesNewerContextAndRehomesExplicitlyLinkedSources() = withNotes { a, b, highlight, bookmark ->
         val chapters = listOf(BookChapter(bookUrl = b.bookUrl, url = "b/chapter", index = 0,
             title = "第一章 原章名"))

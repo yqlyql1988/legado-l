@@ -17,6 +17,8 @@ import androidx.recyclerview.widget.RecyclerView
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.constant.AppLog
+import io.legado.app.data.appDb
+import io.legado.app.data.entities.Book
 import io.legado.app.databinding.ActivityReadingNoteTaskBinding
 import io.legado.app.databinding.DialogReadingNoteDiffBinding
 import io.legado.app.databinding.ItemReadingNoteTaskBinding
@@ -392,6 +394,9 @@ class ReadingNoteTaskActivity : BaseActivity<ActivityReadingNoteTaskBinding>() {
     private fun showActions(task: ReadingNoteTask, anchor: View) {
         popupActionMenu(this) {
             item(getString(R.string.reading_note_diff_title), "diff")
+            if (task.reason == ReadingNoteTaskReason.BOOK_UNAVAILABLE) {
+                item(getString(R.string.reading_note_task_adopt), "adopt")
+            }
             if (task.reason == ReadingNoteTaskReason.CHANGED && task.resolved != null) {
                 item(getString(R.string.reading_note_task_accept), "accept")
             }
@@ -402,6 +407,7 @@ class ReadingNoteTaskActivity : BaseActivity<ActivityReadingNoteTaskBinding>() {
         }.show(anchor) { action ->
             when (action) {
                 "diff" -> showDiff(task)
+                "adopt" -> adoptBook(task)
                 "accept" -> acceptCurrentQuote(task)
                 "manual" -> {
                     selected.clear()
@@ -413,6 +419,47 @@ class ReadingNoteTaskActivity : BaseActivity<ActivityReadingNoteTaskBinding>() {
                 }
                 "delete" -> confirmDelete(listOf(task))
             }
+        }
+    }
+
+    private fun adoptBook(task: ReadingNoteTask) {
+        lifecycleScope.launch {
+            val books = withContext(IO) {
+                appDb.bookDao.all.sortedWith(compareBy<Book> { it.name }.thenBy { it.author })
+            }
+            if (books.isEmpty()) {
+                toastOnUi(R.string.book_notes_unavailable)
+                return@launch
+            }
+            AlertDialog.Builder(this@ReadingNoteTaskActivity)
+                .setTitle(R.string.reading_note_task_adopt_title)
+                .setItems(books.map { book ->
+                    buildString {
+                        append(book.name)
+                        if (book.author.isNotBlank()) append(" · ").append(book.author)
+                    }
+                }.toTypedArray()) { _, index ->
+                    val target = books[index]
+                    lifecycleScope.launch {
+                        val adopted = withContext(IO) {
+                            ReadingNotes.adoptDeletedBook(
+                                target,
+                                emptyList(),
+                                task.note.bookName,
+                                task.note.author,
+                                task.archive.bookUrl,
+                            )
+                        }
+                        if (adopted) {
+                            toastOnUi(R.string.reading_note_task_adopted)
+                            loadPending()
+                        } else {
+                            toastOnUi(R.string.book_notes_unavailable)
+                        }
+                    }
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
         }
     }
 
