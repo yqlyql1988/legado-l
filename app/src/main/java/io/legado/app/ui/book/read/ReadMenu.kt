@@ -266,6 +266,9 @@ class ReadMenu @JvmOverloads constructor(
         // Both rows draw from one pool. An action keeps its original visual
         // control when moved, so every configured key remains clickable.
         val actionViews = topViews + bottomViews
+        actionViews.values.forEach { view ->
+            (view.parent as? ViewGroup)?.removeView(view)
+        }
         binding.llFloatingButton.removeAllViews()
         val topItems = config.top.mapNotNull { key -> actionViews[key] }
         topItems.forEachIndexed { index, view ->

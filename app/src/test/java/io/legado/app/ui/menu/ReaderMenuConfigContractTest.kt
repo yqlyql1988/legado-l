@@ -69,6 +69,7 @@ class ReaderMenuConfigContractTest {
         assertTrue(source.contains("val actionViews = topViews + bottomViews"))
         assertTrue(source.contains("config.top.mapNotNull { key -> actionViews[key] }"))
         assertTrue(source.contains("config.bottom.mapNotNull { key -> actionViews[key] }"))
+        assertTrue(source.contains("(view.parent as? ViewGroup)?.removeView(view)"))
     }
 
     private fun read(path: String): String {
