@@ -12,6 +12,7 @@ enum class TextSelectMenuItem(val key: String, val menuId: Int?, val titleRes: I
     Replace(TextSelectMenuConfig.KEY_REPLACE, R.id.menu_replace, R.string.replace),
     Copy(TextSelectMenuConfig.KEY_COPY, R.id.menu_copy, android.R.string.copy),
     Bookmark(TextSelectMenuConfig.KEY_BOOKMARK, R.id.menu_bookmark, R.string.bookmark),
+    BookMemo(TextSelectMenuConfig.KEY_BOOK_MEMO, R.id.menu_book_memo, R.string.book_memo),
     Highlight(TextSelectMenuConfig.KEY_HIGHLIGHT, R.id.menu_highlight, R.string.highlight),
     Aloud(TextSelectMenuConfig.KEY_ALOUD, R.id.menu_aloud, R.string.read_aloud),
     AloudFromHere(TextSelectMenuConfig.KEY_ALOUD_FROM_HERE, R.id.menu_aloud_from_here, R.string.read_aloud_from_here),

@@ -1,0 +1,165 @@
+package io.legado.app.ui.widget.dialog
+
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.ArrayAdapter
+import androidx.core.widget.doAfterTextChanged
+import androidx.lifecycle.lifecycleScope
+import io.legado.app.R
+import io.legado.app.base.BaseDialogFragment
+import io.legado.app.data.appDb
+import io.legado.app.data.entities.BookMemoCard
+import io.legado.app.data.entities.BookMemoCategory
+import io.legado.app.databinding.DialogBookMemoCardEditBinding
+import io.legado.app.ui.book.read.ReadBookActivity
+import io.legado.app.utils.setLayout
+import io.legado.app.utils.showSoftInput
+import io.legado.app.utils.toastOnUi
+import io.legado.app.utils.viewbindingdelegate.viewBinding
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers.IO
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card_edit) {
+    private val binding by viewBinding(DialogBookMemoCardEditBinding::bind)
+    private val bookUrl get() = requireArguments().getString(ARG_BOOK_URL).orEmpty()
+    private val cardId get() = requireArguments().getString(ARG_CARD_ID).orEmpty()
+    private val initialTitle get() = requireArguments().getString(ARG_TITLE).orEmpty()
+    private var card: BookMemoCard? = null
+    private var categories = emptyList<BookMemoCategory>()
+    private var saving = false
+    private var readerActivity: ReadBookActivity? = null
+
+    override fun onStart() {
+        super.onStart()
+        dialog?.window?.apply {
+            setGravity(Gravity.BOTTOM)
+            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        }
+        setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
+
+    override fun onDismiss(dialog: android.content.DialogInterface) {
+        readerActivity?.let { it.bottomDialog-- }
+        readerActivity = null
+        super.onDismiss(dialog)
+    }
+
+    override fun onFragmentCreated(view: View, savedInstanceState: Bundle?) {
+        readerActivity = activity as? ReadBookActivity
+        readerActivity?.let { it.bottomDialog++ }
+        binding.root.setBackgroundColor(requireContext().getColor(R.color.background))
+        binding.memoCardTitleInput.doAfterTextChanged { binding.memoCardTitleInput.error = null }
+        binding.memoCardContentInput.setText(savedInstanceState?.getString(ARG_CONTENT).orEmpty())
+        binding.memoCardTagsInput.setText(savedInstanceState?.getString(ARG_TAGS).orEmpty())
+        viewLifecycleOwner.lifecycleScope.launch {
+            val loaded = withContext(IO) {
+                appDb.bookMemoCategoryDao.ensureDefaults()
+                val saved = appDb.bookMemoCardDao.get(cardId).also { card = it }
+                categories = appDb.bookMemoCategoryDao.all().filter {
+                    !it.hidden || it.id == saved?.categoryId
+                }
+                saved
+            }
+            if (!isAdded) return@launch
+            binding.root.setBackgroundColor(requireContext().getColor(R.color.background))
+            val source = loaded ?: card
+            binding.memoCardTitleInput.setText(savedInstanceState?.getString(ARG_TITLE_VALUE)
+                ?: source?.title ?: initialTitle)
+            binding.memoCardContentInput.setText(savedInstanceState?.getString(ARG_CONTENT)
+                ?: source?.content.orEmpty())
+            binding.memoCardTagsInput.setText(savedInstanceState?.getString(ARG_TAGS)
+                ?: source?.tags.orEmpty())
+            val names = categories.map { it.name }
+            binding.memoCardCategorySpinner.adapter = ArrayAdapter(
+                requireContext(), android.R.layout.simple_spinner_item, names
+            ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+            val selectedId = source?.categoryId ?: BookMemoCategory.UNCATEGORIZED_ID
+            val selected = categories.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
+            binding.memoCardCategorySpinner.setSelection(selected)
+            if (initialTitle.isNotBlank()) {
+                binding.memoCardContentInput.requestFocus()
+                binding.memoCardContentInput.post { binding.memoCardContentInput.showSoftInput() }
+            } else {
+                binding.memoCardTitleInput.requestFocus()
+            }
+        }
+        binding.memoCardTitleInput.setOnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus) binding.memoCardTitleInput.error = null
+        }
+        binding.memoCardDialogTitle.setText(
+            if (cardId.isBlank()) R.string.book_memo_new_title else R.string.book_memo_edit_title
+        )
+        binding.memoCardCancel.setOnClickListener { dismiss() }
+        binding.memoCardSave.setOnClickListener { save() }
+    }
+
+    private fun save() {
+        if (saving) return
+        val title = binding.memoCardTitleInput.text?.toString()?.trim().orEmpty()
+        if (title.isBlank()) {
+            binding.memoCardTitleInput.error = getString(R.string.book_memo_title)
+            return
+        }
+        val category = categories.getOrNull(binding.memoCardCategorySpinner.selectedItemPosition)
+            ?: BookMemoCategory.defaults().last()
+        val previous = card
+        val now = System.currentTimeMillis()
+        val draft = BookMemoCard(
+            id = previous?.id ?: cardId.takeIf(String::isNotBlank)
+                ?: java.util.UUID.randomUUID().toString(),
+            bookUrl = bookUrl,
+            categoryId = category.id,
+            title = title,
+            content = binding.memoCardContentInput.text?.toString().orEmpty(),
+            tags = binding.memoCardTagsInput.text?.toString()?.trim().orEmpty(),
+            createdAt = previous?.createdAt ?: now,
+            updatedAt = now,
+        )
+        saving = true
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                withContext(IO) { appDb.bookMemoCardDao.save(draft) }
+                dismiss()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                toastOnUi(getString(R.string.book_memo_save_failed, error.localizedMessage.orEmpty()))
+                saving = false
+            }
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString(ARG_TITLE_VALUE, binding.memoCardTitleInput.text?.toString().orEmpty())
+        outState.putString(ARG_CONTENT, binding.memoCardContentInput.text?.toString().orEmpty())
+        outState.putString(ARG_TAGS, binding.memoCardTagsInput.text?.toString().orEmpty())
+        super.onSaveInstanceState(outState)
+    }
+
+    companion object {
+        private const val ARG_BOOK_URL = "bookUrl"
+        private const val ARG_CARD_ID = "cardId"
+        private const val ARG_TITLE = "initialTitle"
+        private const val ARG_TITLE_VALUE = "titleValue"
+        private const val ARG_CONTENT = "content"
+        private const val ARG_TAGS = "tags"
+
+        fun create(bookUrl: String, initialTitle: String = "", card: BookMemoCard? = null) =
+            BookMemoCardEditDialog().apply {
+                arguments = Bundle().apply {
+                    putString(ARG_BOOK_URL, bookUrl)
+                    putString(ARG_CARD_ID, card?.id.orEmpty())
+                    putString(ARG_TITLE, initialTitle)
+                    putString(ARG_TITLE_VALUE, card?.title)
+                    putString(ARG_CONTENT, card?.content)
+                    putString(ARG_TAGS, card?.tags)
+                }
+            }
+    }
+}
+

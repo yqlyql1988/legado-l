@@ -307,6 +307,12 @@ object Restore {
         fileToListT<BookMemo>(path, "bookMemo.json")?.let { memos ->
             appDb.bookMemoDao.restore(memos.filter { it.bookUrl in restoredBookUrls })
         }
+        fileToListT<io.legado.app.data.entities.BookMemoCategory>(path, "bookMemoCategory.json")?.let {
+            appDb.bookMemoCategoryDao.restore(it)
+        }
+        fileToListT<io.legado.app.data.entities.BookMemoCard>(path, "bookMemoCard.json")?.let { cards ->
+            appDb.bookMemoCardDao.restore(cards.filter { it.bookUrl in restoredBookUrls })
+        }
         val reviews = fileToListT<BookReview>(path, "bookReview.json")
         val reviewDeletions = fileToListT<io.legado.app.data.entities.BookReviewDeletion>(
             path, "bookReviewDeletion.json"

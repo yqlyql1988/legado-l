@@ -15,6 +15,10 @@
         android:title="@string/bookmark" />
 
     <item
+        android:id="@+id/menu_book_memo"
+        android:title="@string/book_memo" />
+
+    <item
         android:id="@+id/menu_highlight"
         android:title="@string/highlight"
         app:showAsAction="never" />

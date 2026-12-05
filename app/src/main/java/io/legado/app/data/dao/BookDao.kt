@@ -265,8 +265,11 @@ interface BookDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun insertRows(vararg book: Book)
 
-    @Query("""select books.bookUrl from books inner join book_memos using (bookUrl)
-        where books.name = :name and books.author = :author and books.bookUrl != :newBookUrl""")
+    @Query("""select books.bookUrl from books
+        where books.name = :name and books.author = :author and books.bookUrl != :newBookUrl
+        and (exists(select 1 from book_memos where bookUrl = books.bookUrl)
+            or exists(select 1 from book_memo_cards where bookUrl = books.bookUrl))
+        limit 1""")
     fun getReplacedMemoBookUrl(name: String, author: String, newBookUrl: String): String?
 
     @Transaction
@@ -278,6 +281,8 @@ interface BookDao {
             if (previousMemoOwner != null) {
                 copyNewerMemo(previousMemoOwner, item.bookUrl)
                 deleteMemo(previousMemoOwner)
+                copyMemoCards(previousMemoOwner, item.bookUrl)
+                deleteMemoCards(previousMemoOwner)
             }
         }
     }
@@ -413,6 +418,9 @@ interface BookDao {
     @Query("delete from book_memos where bookUrl = :bookUrl")
     fun deleteMemo(bookUrl: String)
 
+    @Query("delete from book_memo_cards where bookUrl = :bookUrl")
+    fun deleteMemoCards(bookUrl: String)
+
     @Query("""insert or replace into book_memos (bookUrl, content, updatedAt)
         select :newBookUrl, content, updatedAt from book_memos
         where bookUrl = :oldBookUrl and updatedAt > coalesce(
@@ -420,9 +428,23 @@ interface BookDao {
     """)
     fun copyNewerMemo(oldBookUrl: String, newBookUrl: String)
 
+    @Query("""
+        insert or replace into book_memo_cards
+            (id, bookUrl, categoryId, title, content, tags, createdAt, updatedAt)
+        select source.id, :newBookUrl, source.categoryId, source.title, source.content,
+            source.tags, source.createdAt, source.updatedAt
+        from book_memo_cards source where source.bookUrl = :oldBookUrl
+        and source.updatedAt > coalesce((select destination.updatedAt from book_memo_cards destination
+            where destination.id = source.id), -1)
+    """)
+    fun copyMemoCards(oldBookUrl: String, newBookUrl: String)
+
     @Transaction
     fun delete(vararg book: Book) {
-        book.forEach { deleteMemo(it.bookUrl) }
+        book.forEach {
+            deleteMemo(it.bookUrl)
+            deleteMemoCards(it.bookUrl)
+        }
         deleteRows(*book)
     }
 
@@ -445,6 +467,8 @@ interface BookDao {
         if (oldBook.bookUrl != newBook.bookUrl) {
             copyNewerMemo(oldBook.bookUrl, newBook.bookUrl)
             deleteMemo(oldBook.bookUrl)
+            copyMemoCards(oldBook.bookUrl, newBook.bookUrl)
+            deleteMemoCards(oldBook.bookUrl)
         }
     }
 
@@ -470,9 +494,14 @@ interface BookDao {
         (select bookUrl from books where type & ${BookType.notShelf} > 0)""")
     fun deleteNotShelfMemos()
 
+    @Query("""delete from book_memo_cards where bookUrl in
+        (select bookUrl from books where type & ${BookType.notShelf} > 0)""")
+    fun deleteNotShelfMemoCards()
+
     @Transaction
     fun deleteNotShelfBook() {
         deleteNotShelfMemos()
+        deleteNotShelfMemoCards()
         deleteNotShelfRows()
     }
 
