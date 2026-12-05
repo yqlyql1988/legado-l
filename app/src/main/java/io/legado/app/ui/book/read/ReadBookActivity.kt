@@ -1547,7 +1547,9 @@ class ReadBookActivity : BaseReadBookActivity(),
 
             R.id.menu_book_memo -> {
                 ReadBook.book?.let { book ->
-                    showDialogFragment(BookMemoCardEditDialog.create(book.bookUrl, selectedText.trim()))
+                    showDialogFragment(BookMemoCardEditDialog.create(
+                        book.bookUrl, initialContent = selectedText.trim()
+                    ))
                 }
                 return true
             }

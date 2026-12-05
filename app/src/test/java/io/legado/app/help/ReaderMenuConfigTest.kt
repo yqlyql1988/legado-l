@@ -1,5 +1,6 @@
 package io.legado.app.help
 
+import io.legado.app.ui.book.read.ReaderBarItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -41,6 +42,19 @@ class ReaderMenuConfigTest {
     @Test
     fun nullJsonFallsBackToDefault() {
         assertEquals(ReaderMenuConfig.default(), ReaderMenuConfig.fromJson("null"))
+    }
+
+    @Test
+    fun emptyActionBarZonesRecoverUsableDefaultsWhenLoading() {
+        val config = ReaderMenuConfig(
+            primary = ReaderMenuConfig.ALL_KEYS,
+            top = emptyList(), bottom = emptyList(), hidden = emptyList()
+        )
+        assertTrue(config.top.isEmpty() && config.bottom.isEmpty() && config.hidden.isEmpty())
+        val recovered = config.restoreActionBarDefaultsIfEmpty()
+        assertEquals(ReaderBarItem.DEFAULT_TOP, recovered.top)
+        assertEquals(ReaderBarItem.DEFAULT_BOTTOM, recovered.bottom)
+        assertEquals(ReaderBarItem.DEFAULT_HIDDEN, recovered.hidden)
     }
 
     @Test

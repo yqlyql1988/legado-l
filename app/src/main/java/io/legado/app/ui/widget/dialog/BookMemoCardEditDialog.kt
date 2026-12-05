@@ -28,7 +28,7 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
     private val binding by viewBinding(DialogBookMemoCardEditBinding::bind)
     private val bookUrl get() = requireArguments().getString(ARG_BOOK_URL).orEmpty()
     private val cardId get() = requireArguments().getString(ARG_CARD_ID).orEmpty()
-    private val initialTitle get() = requireArguments().getString(ARG_TITLE).orEmpty()
+    private val initialContent get() = requireArguments().getString(ARG_INITIAL_CONTENT).orEmpty()
     private var card: BookMemoCard? = null
     private var categories = emptyList<BookMemoCategory>()
     private var saving = false
@@ -69,9 +69,9 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
             binding.root.setBackgroundColor(requireContext().getColor(R.color.background))
             val source = loaded ?: card
             binding.memoCardTitleInput.setText(savedInstanceState?.getString(ARG_TITLE_VALUE)
-                ?: source?.title ?: initialTitle)
+                ?: source?.title.orEmpty())
             binding.memoCardContentInput.setText(savedInstanceState?.getString(ARG_CONTENT)
-                ?: source?.content.orEmpty())
+                ?: source?.content ?: initialContent)
             binding.memoCardTagsInput.setText(savedInstanceState?.getString(ARG_TAGS)
                 ?: source?.tags.orEmpty())
             val names = categories.map { it.name }
@@ -81,7 +81,7 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
             val selectedId = source?.categoryId ?: BookMemoCategory.UNCATEGORIZED_ID
             val selected = categories.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
             binding.memoCardCategorySpinner.setSelection(selected)
-            if (initialTitle.isNotBlank()) {
+            if (initialContent.isNotBlank()) {
                 binding.memoCardContentInput.requestFocus()
                 binding.memoCardContentInput.post { binding.memoCardContentInput.showSoftInput() }
             } else {
@@ -144,17 +144,17 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
     companion object {
         private const val ARG_BOOK_URL = "bookUrl"
         private const val ARG_CARD_ID = "cardId"
-        private const val ARG_TITLE = "initialTitle"
+        private const val ARG_INITIAL_CONTENT = "initialContent"
         private const val ARG_TITLE_VALUE = "titleValue"
         private const val ARG_CONTENT = "content"
         private const val ARG_TAGS = "tags"
 
-        fun create(bookUrl: String, initialTitle: String = "", card: BookMemoCard? = null) =
+        fun create(bookUrl: String, initialContent: String = "", card: BookMemoCard? = null) =
             BookMemoCardEditDialog().apply {
                 arguments = Bundle().apply {
                     putString(ARG_BOOK_URL, bookUrl)
                     putString(ARG_CARD_ID, card?.id.orEmpty())
-                    putString(ARG_TITLE, initialTitle)
+                    putString(ARG_INITIAL_CONTENT, initialContent)
                     putString(ARG_TITLE_VALUE, card?.title)
                     putString(ARG_CONTENT, card?.content)
                     putString(ARG_TAGS, card?.tags)
