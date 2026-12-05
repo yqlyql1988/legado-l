@@ -41,6 +41,16 @@ data class ReaderMenuConfig(
         )
     }
 
+    fun restoreActionBarDefaultsIfEmpty(): ReaderMenuConfig {
+        return if (top.isEmpty() && bottom.isEmpty() && hidden.isEmpty()) {
+            copy(
+                top = ReaderBarItem.DEFAULT_TOP,
+                bottom = ReaderBarItem.DEFAULT_BOTTOM,
+                hidden = ReaderBarItem.DEFAULT_HIDDEN
+            )
+        } else this
+    }
+
     private fun normalizeBar(values: List<String>): List<String> {
         val seen = LinkedHashSet<String>()
         val result = ArrayList<String>()
