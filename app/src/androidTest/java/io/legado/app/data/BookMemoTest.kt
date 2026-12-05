@@ -8,6 +8,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.legado.app.constant.BookType
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookMemo
+import io.legado.app.data.entities.BookMemoCard
+import io.legado.app.data.entities.BookMemoCategory
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule
@@ -70,6 +72,43 @@ class BookMemoTest {
         db.bookDao.replace(next, old)
         assertNull(db.bookMemoDao.get(next.bookUrl))
         assertEquals("newer destination", db.bookMemoDao.get(old.bookUrl)!!.content)
+    }
+
+    @Test fun memoCardsFollowSourceReplacementAndDeletion() {
+        val db = open()
+        val old = Book(bookUrl = "https://memo/card-old", name = "card-old")
+        val next = Book(bookUrl = "https://memo/card-new", name = "card-new")
+        db.bookDao.insert(old)
+        db.bookMemoCategoryDao.ensureDefaults()
+        val card = BookMemoCard(
+            id = "card-source-change",
+            bookUrl = old.bookUrl,
+            categoryId = BookMemoCategory.defaults().first().id,
+            title = "李一",
+            content = "人物资料",
+            updatedAt = 100,
+        )
+        db.bookMemoCardDao.save(card)
+        db.bookDao.replace(old, next)
+        assertTrue(db.bookMemoCardDao.byBook(old.bookUrl).isEmpty())
+        assertEquals(next.bookUrl, db.bookMemoCardDao.get(card.id)!!.bookUrl)
+        db.bookDao.delete(next)
+        assertNull(db.bookMemoCardDao.get(card.id))
+    }
+
+    @Test fun memoCardsRestoreOnlyNewerOwnedCards() {
+        val db = open()
+        val book = Book(bookUrl = "https://memo/card-restore", name = "card-restore")
+        db.bookDao.insert(book)
+        val old = BookMemoCard(id = "card-restore-id", bookUrl = book.bookUrl,
+            title = "旧", content = "旧内容", updatedAt = 100)
+        val newer = old.copy(title = "新", content = "新内容", updatedAt = 101)
+        db.bookMemoCardDao.restore(listOf(old, BookMemoCard(id = "orphan", bookUrl = "missing",
+            title = "孤立", updatedAt = 999)))
+        assertEquals("旧", db.bookMemoCardDao.get(old.id)!!.title)
+        db.bookMemoCardDao.restore(listOf(old, newer))
+        assertEquals("新", db.bookMemoCardDao.get(old.id)!!.title)
+        assertNull(db.bookMemoCardDao.get("orphan"))
     }
 
     @Test fun clearAndRestoreDoNotResurrectOlderTextOrCreateOrphans() {

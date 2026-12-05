@@ -30,6 +30,8 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookMemo
+import io.legado.app.data.entities.BookMemoCard
+import io.legado.app.data.entities.BookMemoCategory
 import io.legado.app.help.config.LocalConfig
 import io.legado.app.help.config.ReadBookConfig
 import io.legado.app.help.storage.Backup
@@ -122,6 +124,8 @@ class BookMemoDialogTest {
         }
         screenshot("book-memo-five-buttons")
         onView(withId(R.id.ll_memo)).perform(click())
+        await { memoCardsDialog(it)?.view?.findViewById<View>(R.id.memo_cards_add)?.isEnabled == true }
+        onView(withId(R.id.memo_cards_book_memo)).inRoot(isDialog()).perform(click())
         await { memoDialog(it)?.view?.findViewById<View>(R.id.memo_edit_save)?.isEnabled == true }
         scenario!!.onActivity {
             val window = memoDialog(it)!!.requireDialog().window!!
@@ -170,16 +174,25 @@ class BookMemoDialogTest {
         BackupConfig.contentKeys.forEach { BackupConfig.ignoreConfig[it] = it != BackupConfig.bookshelfContentKey }
         BackupConfig.ignoreConfig["localBook"] = false
         appDb.bookMemoDao.save(book.bookUrl, "# Saved in the archive", 100)
+        appDb.bookMemoCategoryDao.ensureDefaults()
+        appDb.bookMemoCardDao.save(BookMemoCard(
+            id = "archive-card-${book.bookUrl}", bookUrl = book.bookUrl,
+            categoryId = BookMemoCategory.defaults().first().id,
+            title = "李一", content = "人物资料", updatedAt = 100,
+        ))
         val backup = Backup.backupForLanTransferLocked(context).also { archive = it }
         ZipFile(backup).use { zip ->
             val entry = checkNotNull(zip.getEntry("bookMemo.json"))
             val json = zip.getInputStream(entry).bufferedReader().use { it.readText() }
             val memos = GSON.fromJsonArray<BookMemo>(json).getOrThrow()
             assertEquals("# Saved in the archive", memos.single { it.bookUrl == book.bookUrl }.content)
+            assertNotNull(zip.getEntry("bookMemoCard.json"))
+            assertNotNull(zip.getEntry("bookMemoCategory.json"))
         }
         appDb.bookDao.delete(book)
         Restore.restoreOrThrow(context, backup.toUri(), lanTransfer = true)
         assertEquals("# Saved in the archive", appDb.bookMemoDao.get(book.bookUrl)!!.content)
+        assertEquals("人物资料", appDb.bookMemoCardDao.get("archive-card-${book.bookUrl}")!!.content)
         val changed = book.copy(bookUrl = book.bookUrl + "-changed")
         appDb.bookDao.replace(book, changed)
         appDb.bookMemoDao.save(changed.bookUrl, "New memo after changing source", 101)
@@ -193,7 +206,11 @@ class BookMemoDialogTest {
     }
 
     private fun memoDialog(activity: ReadBookActivity) =
-        activity.supportFragmentManager.fragments.filterIsInstance<BookMemoDialog>().firstOrNull()
+        memoCardsDialog(activity)?.childFragmentManager?.fragments
+            ?.filterIsInstance<BookMemoDialog>()?.firstOrNull()
+
+    private fun memoCardsDialog(activity: ReadBookActivity) =
+        activity.supportFragmentManager.fragments.filterIsInstance<BookMemoCardsDialog>().firstOrNull()
 
     private fun await(condition: (ReadBookActivity) -> Boolean) {
         val deadline = SystemClock.uptimeMillis() + 30_000

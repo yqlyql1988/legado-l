@@ -16,7 +16,7 @@ class TextSelectMenuConfigTest {
             config.bar
         )
         assertEquals(
-            listOf("dict", "search", "browser", "share", "review", "processText"),
+            listOf("bookMemo", "dict", "search", "browser", "share", "review", "processText"),
             config.more
         )
     }
@@ -66,7 +66,7 @@ class TextSelectMenuConfigTest {
             listOf("highlight", "bookmark", "replace", "dict", "search", "browser", "share", "processText"))
         val migrated = TextSelectMenuConfig.fromJson(original.toJson()).normalized()
         assertEquals(original.bar, migrated.bar)
-        assertEquals(original.more + listOf("aloudFromHere", "review"), migrated.more)
+        assertEquals(original.more + listOf("bookMemo", "aloudFromHere", "review"), migrated.more)
         assertEquals(migrated, TextSelectMenuConfig.fromJson(migrated.toJson()).normalized())
     }
 

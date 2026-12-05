@@ -369,9 +369,9 @@ class HighlightTagUiTest {
                 error("Expected $expected filtered annotations")
             }
             fun filter(name: String) = onView(org.hamcrest.Matchers.allOf(withText(name),
-                isDescendantOfA(withId(R.id.filter_tags)))).perform(click())
+                isDescendantOfA(withId(R.id.fl_tags)))).perform(click())
             awaitCount(3)
-            onView(org.hamcrest.Matchers.allOf(withText("外貌"), isDescendantOfA(withId(R.id.filter_tags))))
+            onView(org.hamcrest.Matchers.allOf(withText("外貌"), isDescendantOfA(withId(R.id.fl_tags))))
                 .check(doesNotExist())
             filter("伏笔")
             awaitCount(1)
@@ -382,7 +382,7 @@ class HighlightTagUiTest {
             filter(context.getString(R.string.highlight_filter_untagged))
             awaitCount(1)
             onView(withText("旧版无标签")).check(matches(isDisplayed()))
-            onView(withId(R.id.filter_all)).perform(click())
+            filter(context.getString(R.string.highlight_filter_all))
             awaitCount(3)
             filter("伏笔")
             toc.onActivity {

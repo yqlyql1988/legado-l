@@ -52,6 +52,7 @@ data class TextSelectMenuConfig(
         const val KEY_REPLACE = "replace"
         const val KEY_COPY = "copy"
         const val KEY_BOOKMARK = "bookmark"
+        const val KEY_BOOK_MEMO = "bookMemo"
         const val KEY_HIGHLIGHT = "highlight"
         const val KEY_ALOUD = "aloud"
         const val KEY_ALOUD_FROM_HERE = "aloudFromHere"
@@ -66,6 +67,7 @@ data class TextSelectMenuConfig(
             KEY_REPLACE,
             KEY_COPY,
             KEY_BOOKMARK,
+            KEY_BOOK_MEMO,
             KEY_HIGHLIGHT,
             KEY_ALOUD,
             KEY_ALOUD_FROM_HERE,
@@ -78,7 +80,7 @@ data class TextSelectMenuConfig(
         )
 
         val DEFAULT_BAR = listOf(KEY_REPLACE, KEY_COPY, KEY_BOOKMARK, KEY_HIGHLIGHT, KEY_ALOUD, KEY_ALOUD_FROM_HERE)
-        val DEFAULT_MORE = listOf(KEY_DICT, KEY_SEARCH, KEY_BROWSER, KEY_SHARE, KEY_REVIEW, KEY_PROCESS_TEXT)
+        val DEFAULT_MORE = listOf(KEY_BOOK_MEMO, KEY_DICT, KEY_SEARCH, KEY_BROWSER, KEY_SHARE, KEY_REVIEW, KEY_PROCESS_TEXT)
 
         private val gson = Gson()
 

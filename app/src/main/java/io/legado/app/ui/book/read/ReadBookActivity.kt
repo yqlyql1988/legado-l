@@ -140,6 +140,8 @@ import io.legado.app.ui.replace.ReplaceRuleActivity
 import io.legado.app.ui.replace.edit.ReplaceEditActivity
 import io.legado.app.ui.widget.PopupAction
 import io.legado.app.ui.widget.dialog.BottomWebViewDialog
+import io.legado.app.ui.widget.dialog.BookMemoCardsDialog
+import io.legado.app.ui.widget.dialog.BookMemoCardEditDialog
 import io.legado.app.ui.widget.dialog.PhotoDialog
 import io.legado.app.ui.widget.popupActionMenu
 import io.legado.app.utils.applyNavigationBarPadding
@@ -1543,6 +1545,13 @@ class ReadBookActivity : BaseReadBookActivity(),
                 return true
             }
 
+            R.id.menu_book_memo -> {
+                ReadBook.book?.let { book ->
+                    showDialogFragment(BookMemoCardEditDialog.create(book.bookUrl, selectedText.trim()))
+                }
+                return true
+            }
+
             R.id.menu_highlight -> binding.readView.curPage.let {
                 val style = visibleHighlightStyle(
                     GSON.fromJsonObject<HighlightStyle>(
@@ -2117,9 +2126,7 @@ class ReadBookActivity : BaseReadBookActivity(),
 
     override fun showBookMemo() {
         ReadBook.book?.let { book ->
-            showDialogFragment<io.legado.app.ui.widget.dialog.BookMemoDialog> {
-                putString("bookUrl", book.bookUrl)
-            }
+            showDialogFragment(BookMemoCardsDialog.create(book.bookUrl))
         }
     }
 

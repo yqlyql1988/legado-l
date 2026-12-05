@@ -8,6 +8,10 @@ import io.legado.app.R
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
+import io.legado.app.data.entities.Book
+import io.legado.app.data.entities.BookMemo
+import io.legado.app.data.entities.BookMemoCard
+import io.legado.app.data.entities.BookMemoCategory
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.AppWebDav
 import io.legado.app.help.DirectLinkUpload
@@ -49,10 +53,18 @@ import java.util.concurrent.Callable
 import java.util.concurrent.TimeUnit
 import io.legado.app.model.VideoPlay.VIDEO_PREF_NAME
 
+private data class BookMemoBackupData(
+    val books: List<Book>,
+    val memos: List<BookMemo>,
+    val cards: List<BookMemoCard>,
+    val categories: List<BookMemoCategory>,
+)
+
 internal fun selectedBackupFileNames(isEnabled: (String) -> Boolean): List<String> =
     buildList {
         if (isEnabled(BackupConfig.bookshelfContentKey)) {
-            addAll(listOf("bookshelf.json", "bookGroup.json", "bookMemo.json"))
+            addAll(listOf("bookshelf.json", "bookGroup.json", "bookMemo.json",
+                "bookMemoCard.json", "bookMemoCategory.json"))
         }
         if (isEnabled(BackupConfig.annotationContentKey)) {
             addAll(listOf("bookmark.json", "highlight.json", "highlightRule.json",
@@ -270,9 +282,18 @@ object Backup {
         } else {
             emptyList()
         }
-        val (books, memos) = appDb.runInTransaction(Callable {
-            appDb.bookDao.all to appDb.bookMemoDao.all()
+        val backupData = appDb.runInTransaction(Callable {
+            BookMemoBackupData(
+                appDb.bookDao.all,
+                appDb.bookMemoDao.all(),
+                appDb.bookMemoCardDao.all(),
+                appDb.bookMemoCategoryDao.all(),
+            )
         })
+        val books = backupData.books
+        val memos = backupData.memos
+        val memoCards = backupData.cards
+        val memoCategories = backupData.categories
         writeListToJson(
             books.map { book ->
                 book.copy(
@@ -285,6 +306,8 @@ object Backup {
             backupPath,
         )
         writeListToJson(memos, "bookMemo.json", backupPath, writeEmpty = true)
+        writeListToJson(memoCards, "bookMemoCard.json", backupPath, writeEmpty = true)
+        writeListToJson(memoCategories, "bookMemoCategory.json", backupPath, writeEmpty = true)
         val annotationFiles = appDb.runInTransaction(Callable {
             val highlights = appDb.bookHighlightDao.all
             val bookmarks = appDb.bookmarkDao.all
