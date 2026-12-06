@@ -5,6 +5,8 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
 import androidx.core.view.isVisible
@@ -17,6 +19,7 @@ import io.legado.app.base.adapter.ItemViewHolder
 import io.legado.app.base.adapter.RecyclerAdapter
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookMemoCard
+import io.legado.app.data.entities.BookMemoCardImage
 import io.legado.app.data.entities.BookMemoCategory
 import io.legado.app.data.entities.BookMemoCategoryOption
 import io.legado.app.data.entities.BookMemoCategoryOverride
@@ -25,6 +28,9 @@ import io.legado.app.databinding.DialogBookMemoCardsBinding
 import io.legado.app.databinding.ItemBookMemoCardBinding
 import io.legado.app.lib.theme.accentColor
 import io.legado.app.lib.theme.primaryColor
+import io.legado.app.help.glide.ImageLoader
+import io.legado.app.help.storage.BookMemoImageStore
+import io.legado.app.ui.widget.dialog.PhotoDialog
 import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.utils.dpToPx
 import io.legado.app.utils.setLayout
@@ -34,6 +40,8 @@ import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import io.noties.markwon.Markwon
+import io.noties.markwon.ext.tables.TablePlugin
 
 class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) {
     private val binding by viewBinding(DialogBookMemoCardsBinding::bind)
@@ -44,11 +52,13 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
     private var globalCategories = emptyList<BookMemoCategory>()
     private var categoryOverrides = emptyList<BookMemoCategoryOverride>()
     private var cards = emptyList<BookMemoCard>()
+    private var cardImages = emptyList<BookMemoCardImage>()
     private var selectedCategory: String? = null
     private var query = ""
     private var selectionMode = false
     private val selectedCardIds = linkedSetOf<String>()
     private var readerActivity: ReadBookActivity? = null
+    private lateinit var markwon: Markwon
 
     override fun onStart() {
         super.onStart()
@@ -76,6 +86,9 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
         readerActivity?.let { it.bottomDialog++ }
         binding.memoCardsTitle.setTextColor(requireContext().getColor(R.color.primaryText))
         binding.memoCardsToolbar.setBackgroundColor(primaryColor)
+        markwon = Markwon.builder(requireContext())
+            .usePlugin(TablePlugin.create(requireContext()))
+            .build()
         if (selectionOnly) {
             binding.memoCardsEmpty.setText(R.string.book_memo_append_empty)
             binding.memoCardsBookMemo.isVisible = false
@@ -121,6 +134,12 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
             launch {
                 appDb.bookMemoCardDao.flowByBook(bookUrl).collectLatest {
                     cards = it
+                    renderCards()
+                }
+            }
+            launch {
+                appDb.bookMemoCardImageDao.flowByBook(bookUrl).collectLatest {
+                    cardImages = it
                     renderCards()
                 }
             }
@@ -173,6 +192,7 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
                     .any { it.contains(query.trim(), true) })
         }
         adapter.setCategories(categoryOptions.associate { it.id to it.name })
+        adapter.setImages(cardImages.groupBy { it.cardId })
         adapter.setItems(visible)
         binding.memoCardsList.isVisible = visible.isNotEmpty()
         binding.memoCardsEmpty.isVisible = visible.isEmpty()
@@ -238,7 +258,12 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.delete) { _, _ ->
                 viewLifecycleOwner.lifecycleScope.launch(IO) {
-                    appDb.bookMemoCardDao.deleteByIds(bookUrl, ids)
+                    val images = ids.flatMap { appDb.bookMemoCardImageDao.forCard(it) }
+                    appDb.runInTransaction {
+                        appDb.bookMemoCardImageDao.deleteForCards(ids)
+                        appDb.bookMemoCardDao.deleteByIds(bookUrl, ids)
+                    }
+                    images.forEach { BookMemoImageStore.delete(requireContext(), it) }
                     withContext(kotlinx.coroutines.Dispatchers.Main) {
                         exitSelectionMode()
                     }
@@ -260,6 +285,25 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
 
     private fun showCardActions(card: BookMemoCard, anchor: View) {
         PopupMenu(requireContext(), anchor).apply {
+            val index = cards.indexOfFirst { it.id == card.id }
+            menu.add(R.string.book_memo_move_top).setOnMenuItemClickListener {
+                reorderCard(card, 0)
+                true
+            }
+            menu.add(R.string.book_memo_move_up).apply {
+                isEnabled = index > 0
+                setOnMenuItemClickListener {
+                    reorderCard(card, index - 1)
+                    true
+                }
+            }
+            menu.add(R.string.book_memo_move_down).apply {
+                isEnabled = index in 0 until cards.lastIndex
+                setOnMenuItemClickListener {
+                    reorderCard(card, index + 1)
+                    true
+                }
+            }
             menu.add(R.string.edit).setOnMenuItemClickListener {
                 openEditor("", card)
                 true
@@ -270,7 +314,10 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
                     .setNegativeButton(R.string.cancel, null)
                     .setPositiveButton(R.string.delete) { _, _ ->
                         viewLifecycleOwner.lifecycleScope.launch(IO) {
+                            val images = appDb.bookMemoCardImageDao.forCard(card.id)
+                            appDb.bookMemoCardImageDao.deleteForCard(card.id)
                             appDb.bookMemoCardDao.delete(card)
+                            images.forEach { BookMemoImageStore.delete(requireContext(), it) }
                         }
                     }.show()
                 true
@@ -278,12 +325,28 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
         }.show()
     }
 
+    private fun reorderCard(card: BookMemoCard, targetIndex: Int) {
+        val ordered = cards.map { it.id }.toMutableList()
+        val currentIndex = ordered.indexOf(card.id)
+        if (currentIndex < 0) return
+        ordered.removeAt(currentIndex)
+        ordered.add(targetIndex.coerceIn(0, ordered.size), card.id)
+        viewLifecycleOwner.lifecycleScope.launch(IO) {
+            appDb.bookMemoCardDao.reorder(bookUrl, ordered)
+        }
+    }
+
     private inner class MemoAdapter : RecyclerAdapter<BookMemoCard, ItemBookMemoCardBinding>(requireContext()) {
         private var categoryNames: Map<String, String> = emptyMap()
+        private var imagesByCard: Map<String, List<BookMemoCardImage>> = emptyMap()
         private val expanded = hashSetOf<String>()
 
         fun setCategories(categories: Map<String, String>) {
             categoryNames = categories
+        }
+
+        fun setImages(images: Map<String, List<BookMemoCardImage>>) {
+            imagesByCard = images
         }
 
         override fun getViewBinding(parent: ViewGroup) =
@@ -302,17 +365,38 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
             binding.memoCardSelect.isVisible = selectionMode
             binding.memoCardSelect.isChecked = item.id in selectedCardIds
             binding.memoCardMore.isVisible = !selectionMode && !selectionOnly
-            binding.memoCardContent.text = item.content
+            markwon.setMarkdown(binding.memoCardContent, item.content)
             binding.memoCardContent.maxLines = if (isExpanded) Int.MAX_VALUE else 3
             binding.memoCardContent.ellipsize = if (isExpanded) null else android.text.TextUtils.TruncateAt.END
             binding.memoCardContent.isVisible = item.content.isNotBlank()
             binding.memoCardTags.text = item.tags
             binding.memoCardTags.isVisible = item.tags.isNotBlank()
+            binding.memoCardImages.removeAllViews()
+            val images = imagesByCard[item.id].orEmpty()
+            binding.memoCardImages.isVisible = images.isNotEmpty()
+            images.forEach { image ->
+                val imageView = ImageView(requireContext()).apply {
+                    layoutParams = LinearLayout.LayoutParams(72.dpToPx(), 72.dpToPx()).apply {
+                        marginEnd = 6.dpToPx()
+                    }
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    setOnClickListener {
+                        showDialogFragment(PhotoDialog(
+                            BookMemoImageStore.file(requireContext(), image.fileName).absolutePath
+                        ))
+                    }
+                }
+                ImageLoader.load(
+                    requireContext(),
+                    BookMemoImageStore.file(requireContext(), image.thumbnailFileName),
+                ).into(imageView)
+                binding.memoCardImages.addView(imageView)
+            }
         }
 
         override fun registerListener(holder: ItemViewHolder, binding: ItemBookMemoCardBinding) {
-            binding.memoCardRoot.setOnClickListener {
-                val card = getItemByLayoutPosition(holder.layoutPosition) ?: return@setOnClickListener
+            fun handleCardClick() {
+                val card = getItemByLayoutPosition(holder.layoutPosition) ?: return
                 if (selectionOnly) {
                     openAppendEditor(card)
                 } else if (selectionMode) {
@@ -322,6 +406,11 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
                     notifyItemChanged(holder.bindingAdapterPosition)
                 }
             }
+            binding.memoCardRoot.setOnClickListener { handleCardClick() }
+            // Markwon may install a movement method for Markdown links. In that
+            // case the content TextView consumes the touch before it reaches the
+            // card root, so forward its click to the same card handler.
+            binding.memoCardContent.setOnClickListener { handleCardClick() }
             binding.memoCardSelect.setOnClickListener {
                 val card = getItemByLayoutPosition(holder.layoutPosition) ?: return@setOnClickListener
                 if (selectionMode) toggleSelection(card, holder)

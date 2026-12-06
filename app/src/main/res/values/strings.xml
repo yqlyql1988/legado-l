@@ -1923,6 +1923,12 @@
     <string name="book_memo_actions">Memo actions</string>
     <string name="book_memo_title">Title</string>
     <string name="book_memo_content">Details</string>
+    <string name="book_memo_add_image">Add image</string>
+    <string name="book_memo_move_top">Move to top</string>
+    <string name="book_memo_move_up">Move up</string>
+    <string name="book_memo_move_down">Move down</string>
+    <string name="book_memo_remove_image">Remove image</string>
+    <string name="book_memo_image_failed">Could not add this image.</string>
     <string name="book_memo_tags_hint">Tags, separated by commas (optional)</string>
     <string name="book_memo_new_title">New memo</string>
     <string name="book_memo_edit_title">Edit memo</string>

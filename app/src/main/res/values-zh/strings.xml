@@ -1809,6 +1809,12 @@
     <string name="book_memo_actions">备忘操作</string>
     <string name="book_memo_title">标题</string>
     <string name="book_memo_content">详细内容</string>
+    <string name="book_memo_add_image">添加图片</string>
+    <string name="book_memo_move_top">移到最前</string>
+    <string name="book_memo_move_up">上移</string>
+    <string name="book_memo_move_down">下移</string>
+    <string name="book_memo_remove_image">移除图片</string>
+    <string name="book_memo_image_failed">图片添加失败。</string>
     <string name="book_memo_tags_hint">标签，用逗号分隔（可选）</string>
     <string name="book_memo_new_title">新增备忘</string>
     <string name="book_memo_edit_title">编辑备忘</string>

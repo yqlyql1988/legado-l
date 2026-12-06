@@ -3,6 +3,7 @@ package io.legado.app.data.entities
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import androidx.room.ColumnInfo
 import java.util.UUID
 
 /** A lightweight, book-scoped memo card. It deliberately has no chapter location. */
@@ -22,5 +23,6 @@ data class BookMemoCard(
     val tags: String = "",
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = createdAt,
+    @ColumnInfo(defaultValue = "0") val sortOrder: Long = 0,
 )
 

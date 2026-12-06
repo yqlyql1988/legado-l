@@ -24,7 +24,7 @@ class RssReadRecordToggleContractTest {
         assertTrue(!readRecord.contains("displayBookName"))
         assertTrue(!readRecord.contains("displayAuthor"))
         assertTrue(!readRecord.contains("metadataEditedAt"))
-        assertEquals(125, Regex("version = (\\d+)").find(database)!!.groupValues[1].toInt())
+        assertEquals(127, Regex("version = (\\d+)").find(database)!!.groupValues[1].toInt())
         assertTrue(!migrations.contains("Migration(124, 125)"))
         assertTrue(appConfig.contains("enableRssReadRecord"))
         assertTrue(preferKey.contains("const val enableRssReadRecord"))

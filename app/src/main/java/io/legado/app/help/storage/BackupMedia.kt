@@ -3,7 +3,7 @@ package io.legado.app.help.storage
 import io.legado.app.help.book.isLegacyPersistedCoverPath
 import java.io.File
 
-internal val backupMediaDirectoryNames = listOf("covers", "bg", readRecordCoverDirectory)
+internal val backupMediaDirectoryNames = listOf("covers", "bg", readRecordCoverDirectory, "memo-images")
 
 internal fun requiredRestoreMediaBytes(
     backupRoot: File,
@@ -42,6 +42,7 @@ internal fun prepareBackupMediaDirectories(
     includePersistedCovers: Boolean = true,
     includeOtherCovers: Boolean = true,
     includeBackgrounds: Boolean = true,
+    includeMemoImages: Boolean = true,
 ): List<File> {
     val directories = arrayListOf<File>()
     val coverRoot = File(externalFilesRoot, "covers").canonicalFile
@@ -83,6 +84,8 @@ internal fun prepareBackupMediaDirectories(
             }
         stagedBackgroundRoot.takeIf { it.hasFiles() }?.let(directories::add)
     }
+    val memoImageRoot = File(externalFilesRoot, "memo-images").canonicalFile
+    if (includeMemoImages) memoImageRoot.takeIf { it.hasFiles() }?.let(directories::add)
     return directories
 }
 
