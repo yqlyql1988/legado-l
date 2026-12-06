@@ -17,6 +17,9 @@ interface BookMemoCategoryDao {
     @Query("select * from book_memo_categories order by sortOrder, name, id")
     fun all(): List<BookMemoCategory>
 
+    @Query("select exists(select 1 from book_memo_categories)")
+    fun hasAny(): Boolean
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     fun insertIgnore(categories: List<BookMemoCategory>)
 
@@ -26,7 +29,10 @@ interface BookMemoCategoryDao {
     @Delete
     fun delete(category: BookMemoCategory)
 
-    fun ensureDefaults() = insertIgnore(BookMemoCategory.defaults())
+    @Transaction
+    fun ensureDefaults() {
+        if (!hasAny()) insertIgnore(BookMemoCategory.defaults())
+    }
 
     @Transaction
     fun restore(categories: List<BookMemoCategory>) {

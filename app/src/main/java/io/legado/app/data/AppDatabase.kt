@@ -17,6 +17,7 @@ import io.legado.app.data.dao.BookHighlightDao
 import io.legado.app.data.dao.BookMemoDao
 import io.legado.app.data.dao.BookMemoCardDao
 import io.legado.app.data.dao.BookMemoCategoryDao
+import io.legado.app.data.dao.BookMemoCategoryOverrideDao
 import io.legado.app.data.dao.BookReviewDao
 import io.legado.app.data.dao.BookSourceDao
 import io.legado.app.data.dao.BookmarkDao
@@ -50,6 +51,7 @@ import io.legado.app.data.entities.BookHighlight
 import io.legado.app.data.entities.BookMemo
 import io.legado.app.data.entities.BookMemoCard
 import io.legado.app.data.entities.BookMemoCategory
+import io.legado.app.data.entities.BookMemoCategoryOverride
 import io.legado.app.data.entities.BookReview
 import io.legado.app.data.entities.LegacyReadingMark
 import io.legado.app.data.entities.BookReviewDeletion
@@ -100,7 +102,7 @@ val appDb by lazy {
 }
 
 @Database(
-    version = 125,
+    version = 126,
     exportSchema = true,
     entities = [Book::class, BookGroup::class, BookSource::class, BookChapter::class,
         ReplaceRule::class, SearchBook::class, SearchKeyword::class, Cookie::class,
@@ -108,7 +110,7 @@ val appDb by lazy {
         RssStar::class, TxtTocRule::class, ReadRecord::class, HttpTTS::class, Cache::class,
         RuleSub::class, DictRule::class, KeyboardAssist::class, Server::class,
         AutoTaskRule::class, BookHighlight::class, HighlightRule::class, BookSourceCheckState::class,
-        BookMemo::class, BookMemoCard::class, BookMemoCategory::class, BookReview::class, BookReviewDeletion::class, LegacyReadingMark::class,
+        BookMemo::class, BookMemoCard::class, BookMemoCategory::class, BookMemoCategoryOverride::class, BookReview::class, BookReviewDeletion::class, LegacyReadingMark::class,
         HighlightTag::class, HighlightTagLink::class, HighlightTagOrder::class,
         BookmarkTagLink::class, BookmarkTagOrder::class,
         ReadRecordDaily::class, ReadStatisticsState::class, ReadRecordHistory::class, ReadRecordHourly::class,
@@ -188,7 +190,8 @@ val appDb by lazy {
         AutoMigration(from = 121, to = 122),
         AutoMigration(from = 122, to = 123),
         AutoMigration(from = 123, to = 124),
-        AutoMigration(from = 124, to = 125)
+        AutoMigration(from = 124, to = 125),
+        AutoMigration(from = 125, to = 126)
     ]
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -200,6 +203,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract val bookMemoDao: BookMemoDao
     abstract val bookMemoCardDao: BookMemoCardDao
     abstract val bookMemoCategoryDao: BookMemoCategoryDao
+    abstract val bookMemoCategoryOverrideDao: BookMemoCategoryOverrideDao
     abstract val bookReviewDao: BookReviewDao
     abstract val highlightRuleDao: HighlightRuleDao
     abstract val highlightTagDao: HighlightTagDao

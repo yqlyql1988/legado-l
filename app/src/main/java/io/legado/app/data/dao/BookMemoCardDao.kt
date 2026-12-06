@@ -32,6 +32,9 @@ interface BookMemoCardDao {
     @Delete
     fun delete(card: BookMemoCard)
 
+    @Query("delete from book_memo_cards where bookUrl = :bookUrl and id in (:ids)")
+    fun deleteByIds(bookUrl: String, ids: List<String>)
+
     @Transaction
     fun save(card: BookMemoCard) {
         check(hasBook(card.bookUrl)) { "The memo's book no longer exists" }
@@ -46,7 +49,7 @@ interface BookMemoCardDao {
     fun restore(cards: List<BookMemoCard>) {
         cards.forEach { card ->
             if (card.id.isNotBlank() && hasBook(card.bookUrl) &&
-                card.title.isNotBlank() && card.updatedAt > (get(card.id)?.updatedAt ?: -1L)
+                card.updatedAt > (get(card.id)?.updatedAt ?: -1L)
             ) insert(card)
         }
     }
@@ -56,6 +59,9 @@ interface BookMemoCardDao {
 
     @Query("update book_memo_cards set categoryId = :categoryId where categoryId = :oldCategoryId")
     fun moveCategory(oldCategoryId: String, categoryId: String)
+
+    @Query("update book_memo_cards set categoryId = :categoryId where bookUrl = :bookUrl and categoryId = :oldCategoryId")
+    fun moveCategoryForBook(bookUrl: String, oldCategoryId: String, categoryId: String)
 
 }
 

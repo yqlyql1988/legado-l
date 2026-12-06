@@ -268,7 +268,8 @@ interface BookDao {
     @Query("""select books.bookUrl from books
         where books.name = :name and books.author = :author and books.bookUrl != :newBookUrl
         and (exists(select 1 from book_memos where bookUrl = books.bookUrl)
-            or exists(select 1 from book_memo_cards where bookUrl = books.bookUrl))
+            or exists(select 1 from book_memo_cards where bookUrl = books.bookUrl)
+            or exists(select 1 from book_memo_category_overrides where bookUrl = books.bookUrl))
         limit 1""")
     fun getReplacedMemoBookUrl(name: String, author: String, newBookUrl: String): String?
 
@@ -421,6 +422,9 @@ interface BookDao {
     @Query("delete from book_memo_cards where bookUrl = :bookUrl")
     fun deleteMemoCards(bookUrl: String)
 
+    @Query("delete from book_memo_category_overrides where bookUrl = :bookUrl")
+    fun deleteMemoCategoryOverrides(bookUrl: String)
+
     @Query("""insert or replace into book_memos (bookUrl, content, updatedAt)
         select :newBookUrl, content, updatedAt from book_memos
         where bookUrl = :oldBookUrl and updatedAt > coalesce(
@@ -439,11 +443,23 @@ interface BookDao {
     """)
     fun copyMemoCards(oldBookUrl: String, newBookUrl: String)
 
+    @Query("""
+        insert or replace into book_memo_category_overrides
+            (bookUrl, categoryId, nameOverride, hiddenOverride, sortOrderOverride, localOnly, updatedAt)
+        select :newBookUrl, categoryId, nameOverride, hiddenOverride, sortOrderOverride, localOnly, updatedAt
+        from book_memo_category_overrides source where source.bookUrl = :oldBookUrl
+        and source.updatedAt > coalesce((select destination.updatedAt
+            from book_memo_category_overrides destination
+            where destination.bookUrl = :newBookUrl and destination.categoryId = source.categoryId), -1)
+    """)
+    fun copyMemoCategoryOverrides(oldBookUrl: String, newBookUrl: String)
+
     @Transaction
     fun delete(vararg book: Book) {
         book.forEach {
             deleteMemo(it.bookUrl)
             deleteMemoCards(it.bookUrl)
+            deleteMemoCategoryOverrides(it.bookUrl)
         }
         deleteRows(*book)
     }
@@ -469,6 +485,8 @@ interface BookDao {
             deleteMemo(oldBook.bookUrl)
             copyMemoCards(oldBook.bookUrl, newBook.bookUrl)
             deleteMemoCards(oldBook.bookUrl)
+            copyMemoCategoryOverrides(oldBook.bookUrl, newBook.bookUrl)
+            deleteMemoCategoryOverrides(oldBook.bookUrl)
         }
     }
 
@@ -498,10 +516,15 @@ interface BookDao {
         (select bookUrl from books where type & ${BookType.notShelf} > 0)""")
     fun deleteNotShelfMemoCards()
 
+    @Query("""delete from book_memo_category_overrides where bookUrl in
+        (select bookUrl from books where type & ${BookType.notShelf} > 0)""")
+    fun deleteNotShelfMemoCategoryOverrides()
+
     @Transaction
     fun deleteNotShelfBook() {
         deleteNotShelfMemos()
         deleteNotShelfMemoCards()
+        deleteNotShelfMemoCategoryOverrides()
         deleteNotShelfRows()
     }
 

@@ -1385,6 +1385,11 @@
     <string name="book_memo_search">搜尋備忘</string>
     <string name="book_memo_cards_empty">暫無備忘，點擊下方新增。</string>
     <string name="book_memo_add">新增備忘</string>
+    <string name="book_memo_batch_delete">批量刪除</string>
+    <string name="book_memo_batch_confirm">刪除已選（%1$d）</string>
+    <string name="book_memo_batch_cancel">取消選擇</string>
+    <string name="book_memo_batch_select_title">選擇備忘</string>
+    <string name="book_memo_batch_delete_confirm">確定刪除選中的 %1$d 條備忘嗎？</string>
     <string name="book_memo_actions">備忘操作</string>
     <string name="book_memo_title">標題</string>
     <string name="book_memo_content">詳細內容</string>
@@ -1393,6 +1398,10 @@
     <string name="book_memo_edit_title">編輯備忘</string>
     <string name="book_memo_delete_confirm">刪除這條備忘？</string>
     <string name="book_memo_category_manage">管理備忘分類</string>
+    <string name="book_memo_category_global">全域預設</string>
+    <string name="book_memo_category_book">本書分類</string>
+    <string name="book_memo_category_remove">從本書移除</string>
+    <string name="book_memo_category_reset">恢復全域預設</string>
     <string name="book_memo_category_add">新增分類</string>
     <string name="book_memo_category_name">分類名稱</string>
     <string name="book_memo_category_rename">修改分類</string>

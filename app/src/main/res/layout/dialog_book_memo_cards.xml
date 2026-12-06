@@ -2,24 +2,25 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:paddingHorizontal="12dp">
+    android:orientation="vertical">
 
     <LinearLayout
         android:id="@+id/memo_cards_toolbar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical">
+        android:gravity="center_vertical"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp">
 
-        <TextView
+        <Button
             android:id="@+id/memo_cards_title"
+            style="?android:attr/borderlessButtonStyle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="@string/book_memo"
-            android:textColor="@color/primaryText"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+            android:gravity="start|center_vertical"
+            android:minHeight="48dp"
+            android:text="@string/book_memo" />
 
         <Button
             android:id="@+id/memo_cards_book_memo"
@@ -37,18 +38,13 @@
             android:minHeight="48dp"
             android:text="@string/book_memo_categories" />
 
-        <Button
-            android:id="@+id/memo_cards_close"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:minHeight="48dp"
-            android:text="@string/close" />
     </LinearLayout>
 
     <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
         android:overScrollMode="never"
         android:scrollbars="none">
 
@@ -64,6 +60,8 @@
         android:id="@+id/memo_cards_search"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
         android:hint="@string/book_memo_search"
         android:imeOptions="actionDone"
         android:inputType="text"
@@ -76,6 +74,8 @@
         android:id="@+id/memo_cards_list"
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
         android:layout_weight="1"
         android:clipToPadding="false"
         android:paddingBottom="8dp" />
@@ -84,18 +84,38 @@
         android:id="@+id/memo_cards_empty"
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
         android:layout_weight="1"
         android:gravity="center"
         android:text="@string/book_memo_cards_empty"
         android:textColor="@color/secondaryText"
         android:visibility="gone" />
 
-    <Button
-        android:id="@+id/memo_cards_add"
-        style="?android:attr/borderlessButtonStyle"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:minHeight="48dp"
-        android:text="@string/book_memo_add" />
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/memo_cards_add"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="48dp"
+            android:text="@string/book_memo_add" />
+
+        <Button
+            android:id="@+id/memo_cards_batch"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="@string/book_memo_batch_delete" />
+    </LinearLayout>
 </LinearLayout>
 

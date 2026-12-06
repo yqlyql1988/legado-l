@@ -188,6 +188,7 @@ class BookMemoDialogTest {
             assertEquals("# Saved in the archive", memos.single { it.bookUrl == book.bookUrl }.content)
             assertNotNull(zip.getEntry("bookMemoCard.json"))
             assertNotNull(zip.getEntry("bookMemoCategory.json"))
+            assertNotNull(zip.getEntry("bookMemoCategoryOverride.json"))
         }
         appDb.bookDao.delete(book)
         Restore.restoreOrThrow(context, backup.toUri(), lanTransfer = true)

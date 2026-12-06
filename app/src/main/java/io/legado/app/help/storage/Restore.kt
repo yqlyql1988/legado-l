@@ -310,6 +310,13 @@ object Restore {
         fileToListT<io.legado.app.data.entities.BookMemoCategory>(path, "bookMemoCategory.json")?.let {
             appDb.bookMemoCategoryDao.restore(it)
         }
+        fileToListT<io.legado.app.data.entities.BookMemoCategoryOverride>(
+            path, "bookMemoCategoryOverride.json"
+        )?.let { overrides ->
+            appDb.bookMemoCategoryOverrideDao.restore(overrides.filter {
+                it.bookUrl in restoredBookUrls
+            })
+        }
         fileToListT<io.legado.app.data.entities.BookMemoCard>(path, "bookMemoCard.json")?.let { cards ->
             appDb.bookMemoCardDao.restore(cards.filter { it.bookUrl in restoredBookUrls })
         }

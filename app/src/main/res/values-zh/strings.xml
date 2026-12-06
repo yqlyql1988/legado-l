@@ -1795,6 +1795,11 @@
     <string name="book_memo_search">搜索备忘</string>
     <string name="book_memo_cards_empty">暂无备忘，点击下方添加。</string>
     <string name="book_memo_add">新增备忘</string>
+    <string name="book_memo_batch_delete">批量删除</string>
+    <string name="book_memo_batch_confirm">删除已选（%1$d）</string>
+    <string name="book_memo_batch_cancel">取消选择</string>
+    <string name="book_memo_batch_select_title">选择备忘</string>
+    <string name="book_memo_batch_delete_confirm">确定删除选中的 %1$d 条备忘吗？</string>
     <string name="book_memo_actions">备忘操作</string>
     <string name="book_memo_title">标题</string>
     <string name="book_memo_content">详细内容</string>
@@ -1803,6 +1808,10 @@
     <string name="book_memo_edit_title">编辑备忘</string>
     <string name="book_memo_delete_confirm">删除这条备忘？</string>
     <string name="book_memo_category_manage">管理备忘分类</string>
+    <string name="book_memo_category_global">全局默认</string>
+    <string name="book_memo_category_book">本书分类</string>
+    <string name="book_memo_category_remove">从本书移除</string>
+    <string name="book_memo_category_reset">恢复全局默认</string>
     <string name="book_memo_category_add">新增分类</string>
     <string name="book_memo_category_name">分类名称</string>
     <string name="book_memo_category_rename">修改分类</string>
