@@ -71,12 +71,14 @@ fun loadReaderMenuConfig(context: Context): ReaderMenuConfig {
         saveReaderMenuConfig(context, config)
         return config
     }
-    val normalized = ReaderMenuConfig.fromJson(json).normalized()
+    val parsed = ReaderMenuConfig.fromJson(json)
     // A broken/old preference can leave every action-bar zone empty. That makes
     // both bars and their configuration rows disappear, so recover the usable
-    // defaults instead of persisting an inaccessible reader layout.
-    val config = normalized.restoreActionBarDefaultsIfEmpty()
-        .also { if (it != normalized) saveReaderMenuConfig(context, it) }
+    // defaults only when the whole menu configuration is empty. Explicitly
+    // empty action-bar zones are a valid custom layout and must be preserved.
+    val recovered = parsed.restoreActionBarDefaultsIfEmpty()
+    val config = recovered.normalized()
+        .also { if (it != recovered) saveReaderMenuConfig(context, it) }
     if (context.getPrefBoolean(PreferKey.showBookMemo, false) &&
         "memo" !in config.top && "memo" !in config.bottom
     ) {

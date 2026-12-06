@@ -1547,9 +1547,39 @@ class ReadBookActivity : BaseReadBookActivity(),
 
             R.id.menu_book_memo -> {
                 ReadBook.book?.let { book ->
-                    showDialogFragment(BookMemoCardEditDialog.create(
-                        book.bookUrl, initialContent = selectedText.trim()
-                    ))
+                    val selectedContent = selectedText.trim()
+                    lifecycleScope.launch {
+                        val hasCards = withContext(IO) {
+                            appDb.bookMemoCardDao.byBook(book.bookUrl).isNotEmpty()
+                        }
+                        if (!isFinishing && !isDestroyed) {
+                            if (hasCards) {
+                                AlertDialog.Builder(this@ReadBookActivity)
+                                    .setTitle(R.string.book_memo_action_title)
+                                    .setItems(arrayOf(
+                                        getString(R.string.book_memo_action_new),
+                                        getString(R.string.book_memo_action_append),
+                                    )) { _, which ->
+                                        when (which) {
+                                            0 -> showDialogFragment(BookMemoCardEditDialog.create(
+                                                book.bookUrl, initialContent = selectedContent
+                                            ))
+                                            1 -> showDialogFragment(BookMemoCardsDialog.create(
+                                                book.bookUrl,
+                                                initialContent = selectedContent,
+                                                selectionOnly = true,
+                                            ))
+                                        }
+                                    }
+                                    .setNegativeButton(R.string.cancel, null)
+                                    .show()
+                            } else {
+                                showDialogFragment(BookMemoCardEditDialog.create(
+                                    book.bookUrl, initialContent = selectedContent
+                                ))
+                            }
+                        }
+                    }
                 }
                 return true
             }

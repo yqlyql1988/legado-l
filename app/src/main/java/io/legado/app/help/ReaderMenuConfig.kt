@@ -42,7 +42,9 @@ data class ReaderMenuConfig(
     }
 
     fun restoreActionBarDefaultsIfEmpty(): ReaderMenuConfig {
-        return if (top.isEmpty() && bottom.isEmpty() && hidden.isEmpty()) {
+        return if (primary.isEmpty() && more.isEmpty() &&
+            top.isEmpty() && bottom.isEmpty() && hidden.isEmpty()
+        ) {
             copy(
                 top = ReaderBarItem.DEFAULT_TOP,
                 bottom = ReaderBarItem.DEFAULT_BOTTOM,
