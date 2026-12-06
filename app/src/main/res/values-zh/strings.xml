@@ -1795,6 +1795,12 @@
     <string name="book_memo_search">搜索备忘</string>
     <string name="book_memo_cards_empty">暂无备忘，点击下方添加。</string>
     <string name="book_memo_add">新增备忘</string>
+    <string name="book_memo_action_title">添加到备忘</string>
+    <string name="book_memo_action_new">新建备忘</string>
+    <string name="book_memo_action_append">补充到已有备忘</string>
+    <string name="book_memo_append_select_title">选择要补充的备忘</string>
+    <string name="book_memo_append_title">补充备忘</string>
+    <string name="book_memo_append_empty">暂无已有备忘。</string>
     <string name="book_memo_batch_delete">批量删除</string>
     <string name="book_memo_batch_confirm">删除已选（%1$d）</string>
     <string name="book_memo_batch_cancel">取消选择</string>

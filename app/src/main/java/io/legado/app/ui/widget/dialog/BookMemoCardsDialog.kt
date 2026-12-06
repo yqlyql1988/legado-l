@@ -38,6 +38,8 @@ import kotlinx.coroutines.withContext
 class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) {
     private val binding by viewBinding(DialogBookMemoCardsBinding::bind)
     private val bookUrl get() = requireArguments().getString(ARG_BOOK_URL).orEmpty()
+    private val initialContent get() = requireArguments().getString(ARG_INITIAL_CONTENT).orEmpty()
+    private val selectionOnly get() = requireArguments().getBoolean(ARG_SELECTION_ONLY)
     private val adapter by lazy { MemoAdapter() }
     private var globalCategories = emptyList<BookMemoCategory>()
     private var categoryOverrides = emptyList<BookMemoCategoryOverride>()
@@ -74,6 +76,13 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
         readerActivity?.let { it.bottomDialog++ }
         binding.memoCardsTitle.setTextColor(requireContext().getColor(R.color.primaryText))
         binding.memoCardsToolbar.setBackgroundColor(primaryColor)
+        if (selectionOnly) {
+            binding.memoCardsEmpty.setText(R.string.book_memo_append_empty)
+            binding.memoCardsBookMemo.isVisible = false
+            binding.memoCardsCategoryManage.isVisible = false
+            binding.memoCardsAdd.isVisible = false
+            binding.memoCardsBatch.isVisible = false
+        }
         binding.memoCardsList.layoutManager = LinearLayoutManager(requireContext())
         binding.memoCardsList.adapter = adapter
         binding.memoCardsSearch.doAfterTextChanged {
@@ -123,8 +132,10 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
         binding.memoCardsCategories.removeAllViews()
         addCategoryChip(getString(R.string.all), null)
         shown.forEach { addCategoryChip(it.name, it.id) }
-        addCategoryChip("＋", CATEGORY_MANAGE) {
-            BookMemoCategoryManageDialog.create(bookUrl).show(childFragmentManager, "memo-categories")
+        if (!selectionOnly) {
+            addCategoryChip("＋", CATEGORY_MANAGE) {
+                BookMemoCategoryManageDialog.create(bookUrl).show(childFragmentManager, "memo-categories")
+            }
         }
     }
 
@@ -170,18 +181,23 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
             selectedCardIds.clear()
         }
         binding.memoCardsTitle.text = getString(
-            if (selectionMode) R.string.book_memo_batch_select_title else R.string.book_memo
+            when {
+                selectionOnly -> R.string.book_memo_append_select_title
+                selectionMode -> R.string.book_memo_batch_select_title
+                else -> R.string.book_memo
+            }
         )
         binding.memoCardsAdd.text = if (selectionMode) {
             getString(R.string.book_memo_batch_confirm, selectedCardIds.size)
         } else {
             getString(R.string.book_memo_add)
         }
-        binding.memoCardsAdd.isVisible = !selectionMode || visible.isNotEmpty()
+        binding.memoCardsAdd.isVisible = !selectionOnly && (!selectionMode || visible.isNotEmpty())
         binding.memoCardsAdd.isEnabled = !selectionMode || selectedCardIds.isNotEmpty()
         binding.memoCardsBatch.text = getString(
             if (selectionMode) R.string.book_memo_batch_cancel else R.string.book_memo_batch_delete
         )
+        binding.memoCardsBatch.isVisible = !selectionOnly
         binding.memoCardsBatch.isEnabled = selectionMode || visible.isNotEmpty()
         // A deleted category leaves an old ID only until its card is edited. Keep it visible
         // under All so that users can recover it instead of losing the card.
@@ -234,6 +250,14 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
         showDialogFragment(BookMemoCardEditDialog.create(bookUrl, title, card))
     }
 
+    private fun openAppendEditor(card: BookMemoCard) {
+        val manager = parentFragmentManager
+        dismiss()
+        manager.executePendingTransactions()
+        BookMemoCardEditDialog.createAppend(bookUrl, initialContent, card)
+            .show(manager, "book-memo-card-append")
+    }
+
     private fun showCardActions(card: BookMemoCard, anchor: View) {
         PopupMenu(requireContext(), anchor).apply {
             menu.add(R.string.edit).setOnMenuItemClickListener {
@@ -277,7 +301,7 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
             binding.memoCardTitle.text = item.title
             binding.memoCardSelect.isVisible = selectionMode
             binding.memoCardSelect.isChecked = item.id in selectedCardIds
-            binding.memoCardMore.isVisible = !selectionMode
+            binding.memoCardMore.isVisible = !selectionMode && !selectionOnly
             binding.memoCardContent.text = item.content
             binding.memoCardContent.maxLines = if (isExpanded) Int.MAX_VALUE else 3
             binding.memoCardContent.ellipsize = if (isExpanded) null else android.text.TextUtils.TruncateAt.END
@@ -289,7 +313,9 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
         override fun registerListener(holder: ItemViewHolder, binding: ItemBookMemoCardBinding) {
             binding.memoCardRoot.setOnClickListener {
                 val card = getItemByLayoutPosition(holder.layoutPosition) ?: return@setOnClickListener
-                if (selectionMode) {
+                if (selectionOnly) {
+                    openAppendEditor(card)
+                } else if (selectionMode) {
                     toggleSelection(card, holder)
                 } else {
                     if (!expanded.add(card.id)) expanded.remove(card.id)
@@ -308,11 +334,19 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
 
     companion object {
         private const val ARG_BOOK_URL = "bookUrl"
+        private const val ARG_INITIAL_CONTENT = "initialContent"
+        private const val ARG_SELECTION_ONLY = "selectionOnly"
         private const val CATEGORY_MANAGE = "__manage__"
 
-        fun create(bookUrl: String) = BookMemoCardsDialog().apply {
+        fun create(
+            bookUrl: String,
+            initialContent: String = "",
+            selectionOnly: Boolean = false,
+        ) = BookMemoCardsDialog().apply {
             arguments = Bundle().apply {
                 putString(ARG_BOOK_URL, bookUrl)
+                putString(ARG_INITIAL_CONTENT, initialContent)
+                putBoolean(ARG_SELECTION_ONLY, selectionOnly)
             }
         }
     }

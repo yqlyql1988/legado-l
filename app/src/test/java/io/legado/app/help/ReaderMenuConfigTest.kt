@@ -47,7 +47,7 @@ class ReaderMenuConfigTest {
     @Test
     fun emptyActionBarZonesRecoverUsableDefaultsWhenLoading() {
         val config = ReaderMenuConfig(
-            primary = ReaderMenuConfig.ALL_KEYS,
+            primary = emptyList(),
             top = emptyList(), bottom = emptyList(), hidden = emptyList()
         )
         assertTrue(config.top.isEmpty() && config.bottom.isEmpty() && config.hidden.isEmpty())
@@ -55,6 +55,16 @@ class ReaderMenuConfigTest {
         assertEquals(ReaderBarItem.DEFAULT_TOP, recovered.top)
         assertEquals(ReaderBarItem.DEFAULT_BOTTOM, recovered.bottom)
         assertEquals(ReaderBarItem.DEFAULT_HIDDEN, recovered.hidden)
+    }
+
+    @Test
+    fun explicitEmptyActionBarsStayEmptyWhenOverflowMenuIsConfigured() {
+        val config = ReaderMenuConfig(
+            primary = ReaderMenuConfig.ALL_KEYS,
+            top = emptyList(), bottom = emptyList(), hidden = emptyList()
+        )
+        val preserved = config.restoreActionBarDefaultsIfEmpty()
+        assertTrue(preserved.top.isEmpty() && preserved.bottom.isEmpty() && preserved.hidden.isEmpty())
     }
 
     @Test

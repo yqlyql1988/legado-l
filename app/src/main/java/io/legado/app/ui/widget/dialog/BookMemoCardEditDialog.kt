@@ -32,6 +32,7 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
     private val bookUrl get() = requireArguments().getString(ARG_BOOK_URL).orEmpty()
     private val cardId get() = requireArguments().getString(ARG_CARD_ID).orEmpty()
     private val initialContent get() = requireArguments().getString(ARG_INITIAL_CONTENT).orEmpty()
+    private val appendContent get() = requireArguments().getString(ARG_APPEND_CONTENT)
     private var card: BookMemoCard? = null
     private var categories = emptyList<BookMemoCategoryOption>()
     private var saving = false
@@ -76,8 +77,12 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
             val source = loaded ?: card
             binding.memoCardTitleInput.setText(savedInstanceState?.getString(ARG_TITLE_VALUE)
                 ?: source?.title.orEmpty())
-            binding.memoCardContentInput.setText(savedInstanceState?.getString(ARG_CONTENT)
-                ?: source?.content ?: initialContent)
+            val content = savedInstanceState?.getString(ARG_CONTENT) ?: if (appendContent != null) {
+                appendMemoContent(source?.content.orEmpty(), appendContent.orEmpty())
+            } else {
+                source?.content ?: initialContent
+            }
+            binding.memoCardContentInput.setText(content)
             binding.memoCardTagsInput.setText(savedInstanceState?.getString(ARG_TAGS)
                 ?: source?.tags.orEmpty())
             val names = categories.map { it.name }
@@ -87,7 +92,7 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
             val selectedId = source?.categoryId ?: BookMemoCategory.UNCATEGORIZED_ID
             val selected = categories.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
             binding.memoCardCategorySpinner.setSelection(selected)
-            if (initialContent.isNotBlank()) {
+            if (initialContent.isNotBlank() || appendContent?.isNotBlank() == true) {
                 binding.memoCardContentInput.requestFocus()
                 binding.memoCardContentInput.post { binding.memoCardContentInput.showSoftInput() }
             } else {
@@ -98,7 +103,11 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
             if (!hasFocus) binding.memoCardTitleInput.error = null
         }
         binding.memoCardDialogTitle.setText(
-            if (cardId.isBlank()) R.string.book_memo_new_title else R.string.book_memo_edit_title
+            when {
+                appendContent != null -> R.string.book_memo_append_title
+                cardId.isBlank() -> R.string.book_memo_new_title
+                else -> R.string.book_memo_edit_title
+            }
         )
         binding.memoCardCancel.setOnClickListener { dismiss() }
         binding.memoCardSave.setOnClickListener { save() }
@@ -148,6 +157,7 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
         private const val ARG_BOOK_URL = "bookUrl"
         private const val ARG_CARD_ID = "cardId"
         private const val ARG_INITIAL_CONTENT = "initialContent"
+        private const val ARG_APPEND_CONTENT = "appendContent"
         private const val ARG_TITLE_VALUE = "titleValue"
         private const val ARG_CONTENT = "content"
         private const val ARG_TAGS = "tags"
@@ -163,6 +173,25 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
                     putString(ARG_TAGS, card?.tags)
                 }
             }
+
+        fun createAppend(bookUrl: String, appendContent: String, card: BookMemoCard) =
+            BookMemoCardEditDialog().apply {
+                arguments = Bundle().apply {
+                    putString(ARG_BOOK_URL, bookUrl)
+                    putString(ARG_CARD_ID, card.id)
+                    putString(ARG_APPEND_CONTENT, appendContent)
+                    putString(ARG_TITLE_VALUE, card.title)
+                    putString(ARG_CONTENT, card.content)
+                    putString(ARG_TAGS, card.tags)
+                }
+            }
+
+        private fun appendMemoContent(existing: String, addition: String): String {
+            val text = addition.trim()
+            if (text.isBlank()) return existing
+            if (existing.isBlank()) return text
+            return existing.trimEnd() + "\n\n" + text
+        }
     }
 }
 
