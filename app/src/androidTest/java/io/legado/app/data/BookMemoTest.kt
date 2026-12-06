@@ -10,6 +10,8 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookMemo
 import io.legado.app.data.entities.BookMemoCard
 import io.legado.app.data.entities.BookMemoCategory
+import io.legado.app.data.entities.BookMemoCategoryOverride
+import io.legado.app.data.entities.mergeBookMemoCategories
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule
@@ -109,6 +111,56 @@ class BookMemoTest {
         db.bookMemoCardDao.restore(listOf(old, newer))
         assertEquals("新", db.bookMemoCardDao.get(old.id)!!.title)
         assertNull(db.bookMemoCardDao.get("orphan"))
+    }
+
+    @Test fun categoryOverridesKeepOnlyBookDifferencesAndGlobalDeleteMovesCardsToUncategorized() {
+        val db = open()
+        val first = Book(bookUrl = "https://memo/category-first", name = "first")
+        val second = Book(bookUrl = "https://memo/category-second", name = "second")
+        db.bookDao.insert(first, second)
+        db.bookMemoCategoryDao.ensureDefaults()
+        val person = BookMemoCategory.defaults().first()
+        db.bookMemoCardDao.save(BookMemoCard(
+            id = "category-first-card", bookUrl = first.bookUrl,
+            categoryId = person.id, content = "first", updatedAt = 100,
+        ))
+        db.bookMemoCardDao.save(BookMemoCard(
+            id = "category-second-card", bookUrl = second.bookUrl,
+            categoryId = person.id, content = "second", updatedAt = 100,
+        ))
+        db.bookMemoCategoryOverrideDao.insert(BookMemoCategoryOverride(
+            bookUrl = first.bookUrl, categoryId = person.id, nameOverride = "主角",
+            updatedAt = 100,
+        ))
+        val merged = mergeBookMemoCategories(
+            db.bookMemoCategoryDao.all(), db.bookMemoCategoryOverrideDao.forBook(first.bookUrl)
+        ).first { it.id == person.id }
+        assertEquals("主角", merged.name)
+        assertNull(merged.override!!.hiddenOverride)
+        assertNull(merged.override!!.sortOrderOverride)
+        assertEquals("人物", db.bookMemoCategoryDao.all().first { it.id == person.id }.name)
+
+        db.runInTransaction {
+            db.bookMemoCardDao.moveCategory(person.id, BookMemoCategory.UNCATEGORIZED_ID)
+            db.bookMemoCategoryOverrideDao.deleteGlobalCategory(person.id)
+            db.bookMemoCategoryDao.delete(person)
+        }
+        assertEquals(BookMemoCategory.UNCATEGORIZED_ID,
+            db.bookMemoCardDao.get("category-first-card")!!.categoryId)
+        assertEquals(BookMemoCategory.UNCATEGORIZED_ID,
+            db.bookMemoCardDao.get("category-second-card")!!.categoryId)
+        assertTrue(db.bookMemoCategoryOverrideDao.forBook(first.bookUrl).isEmpty())
+        assertTrue(db.bookMemoCategoryOverrideDao.forBook(second.bookUrl).isEmpty())
+        assertNull(db.bookMemoCategoryDao.all().firstOrNull { it.id == person.id })
+    }
+
+    @Test fun deletingOneDefaultCategoryDoesNotRecreateItOnRefresh() {
+        val db = open()
+        db.bookMemoCategoryDao.ensureDefaults()
+        val person = BookMemoCategory.defaults().first()
+        db.bookMemoCategoryDao.delete(person)
+        db.bookMemoCategoryDao.ensureDefaults()
+        assertNull(db.bookMemoCategoryDao.all().firstOrNull { it.id == person.id })
     }
 
     @Test fun clearAndRestoreDoNotResurrectOlderTextOrCreateOrphans() {

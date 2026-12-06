@@ -18,6 +18,9 @@ import io.legado.app.base.adapter.RecyclerAdapter
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookMemoCard
 import io.legado.app.data.entities.BookMemoCategory
+import io.legado.app.data.entities.BookMemoCategoryOption
+import io.legado.app.data.entities.BookMemoCategoryOverride
+import io.legado.app.data.entities.mergeBookMemoCategories
 import io.legado.app.databinding.DialogBookMemoCardsBinding
 import io.legado.app.databinding.ItemBookMemoCardBinding
 import io.legado.app.lib.theme.accentColor
@@ -36,10 +39,13 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
     private val binding by viewBinding(DialogBookMemoCardsBinding::bind)
     private val bookUrl get() = requireArguments().getString(ARG_BOOK_URL).orEmpty()
     private val adapter by lazy { MemoAdapter() }
-    private var categories = emptyList<BookMemoCategory>()
+    private var globalCategories = emptyList<BookMemoCategory>()
+    private var categoryOverrides = emptyList<BookMemoCategoryOverride>()
     private var cards = emptyList<BookMemoCard>()
     private var selectedCategory: String? = null
     private var query = ""
+    private var selectionMode = false
+    private val selectedCardIds = linkedSetOf<String>()
     private var readerActivity: ReadBookActivity? = null
 
     override fun onStart() {
@@ -72,12 +78,17 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
         binding.memoCardsList.adapter = adapter
         binding.memoCardsSearch.doAfterTextChanged {
             query = it?.toString().orEmpty()
+            selectedCardIds.clear()
             renderCards()
         }
-        binding.memoCardsClose.setOnClickListener { dismiss() }
-        binding.memoCardsAdd.setOnClickListener { openEditor("") }
+        binding.memoCardsAdd.setOnClickListener {
+            if (selectionMode) confirmBatchDelete() else openEditor("")
+        }
+        binding.memoCardsBatch.setOnClickListener {
+            if (selectionMode) exitSelectionMode() else enterSelectionMode()
+        }
         binding.memoCardsCategoryManage.setOnClickListener {
-            BookMemoCategoryManageDialog().show(childFragmentManager, "memo-categories")
+            BookMemoCategoryManageDialog.create(bookUrl).show(childFragmentManager, "memo-categories")
         }
         binding.memoCardsBookMemo.setOnClickListener {
             showDialogFragment<BookMemoDialog> { putString("bookUrl", bookUrl) }
@@ -86,7 +97,14 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
             withContext(IO) { appDb.bookMemoCategoryDao.ensureDefaults() }
             launch {
                 appDb.bookMemoCategoryDao.flowAll().collectLatest {
-                    categories = it
+                    globalCategories = it
+                    renderCategories()
+                    renderCards()
+                }
+            }
+            launch {
+                appDb.bookMemoCategoryOverrideDao.flowForBook(bookUrl).collectLatest {
+                    categoryOverrides = it
                     renderCategories()
                     renderCards()
                 }
@@ -101,12 +119,12 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
     }
 
     private fun renderCategories() {
-        val shown = categories.filterNot { it.hidden }
+        val shown = categoryOptions.filterNot { it.hidden }
         binding.memoCardsCategories.removeAllViews()
         addCategoryChip(getString(R.string.all), null)
         shown.forEach { addCategoryChip(it.name, it.id) }
         addCategoryChip("＋", CATEGORY_MANAGE) {
-            BookMemoCategoryManageDialog().show(childFragmentManager, "memo-categories")
+            BookMemoCategoryManageDialog.create(bookUrl).show(childFragmentManager, "memo-categories")
         }
     }
 
@@ -126,6 +144,7 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
             setOnClickListener {
                 if (click != null) click() else {
                     selectedCategory = id
+                    selectedCardIds.clear()
                     renderCategories()
                     renderCards()
                 }
@@ -135,22 +154,80 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
 
     private fun renderCards() {
         if (!isAdded || view == null) return
-        val categoryIds = categories.mapTo(hashSetOf()) { it.id }
+        selectedCardIds.retainAll(cards.mapTo(hashSetOf()) { it.id })
+        val categoryIds = categoryOptions.mapTo(hashSetOf()) { it.id }
         val visible = cards.filter { card ->
             (selectedCategory == null || card.categoryId == selectedCategory) &&
                 (query.isBlank() || listOf(card.title, card.content, card.tags)
                     .any { it.contains(query.trim(), true) })
         }
-        adapter.setCategories(categories.associateBy { it.id })
+        adapter.setCategories(categoryOptions.associate { it.id to it.name })
         adapter.setItems(visible)
         binding.memoCardsList.isVisible = visible.isNotEmpty()
         binding.memoCardsEmpty.isVisible = visible.isEmpty()
+        if (selectionMode && cards.isEmpty()) {
+            selectionMode = false
+            selectedCardIds.clear()
+        }
+        binding.memoCardsTitle.text = getString(
+            if (selectionMode) R.string.book_memo_batch_select_title else R.string.book_memo
+        )
+        binding.memoCardsAdd.text = if (selectionMode) {
+            getString(R.string.book_memo_batch_confirm, selectedCardIds.size)
+        } else {
+            getString(R.string.book_memo_add)
+        }
+        binding.memoCardsAdd.isVisible = !selectionMode || visible.isNotEmpty()
+        binding.memoCardsAdd.isEnabled = !selectionMode || selectedCardIds.isNotEmpty()
+        binding.memoCardsBatch.text = getString(
+            if (selectionMode) R.string.book_memo_batch_cancel else R.string.book_memo_batch_delete
+        )
+        binding.memoCardsBatch.isEnabled = selectionMode || visible.isNotEmpty()
         // A deleted category leaves an old ID only until its card is edited. Keep it visible
         // under All so that users can recover it instead of losing the card.
         if (selectedCategory != null && selectedCategory !in categoryIds) {
             selectedCategory = null
             renderCategories()
         }
+    }
+
+    private fun enterSelectionMode() {
+        if (cards.isEmpty()) return
+        selectionMode = true
+        selectedCardIds.clear()
+        renderCards()
+    }
+
+    private fun exitSelectionMode() {
+        selectionMode = false
+        selectedCardIds.clear()
+        renderCards()
+    }
+
+    private fun toggleSelection(card: BookMemoCard, holder: ItemViewHolder) {
+        if (!selectedCardIds.add(card.id)) selectedCardIds.remove(card.id)
+        binding.memoCardsAdd.text = getString(
+            R.string.book_memo_batch_confirm, selectedCardIds.size
+        )
+        binding.memoCardsAdd.isEnabled = selectedCardIds.isNotEmpty()
+        val position = holder.bindingAdapterPosition
+        if (position >= 0) adapter.notifyItemChanged(position)
+    }
+
+    private fun confirmBatchDelete() {
+        val ids = selectedCardIds.toList()
+        if (ids.isEmpty()) return
+        androidx.appcompat.app.AlertDialog.Builder(requireContext())
+            .setMessage(getString(R.string.book_memo_batch_delete_confirm, ids.size))
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.delete) { _, _ ->
+                viewLifecycleOwner.lifecycleScope.launch(IO) {
+                    appDb.bookMemoCardDao.deleteByIds(bookUrl, ids)
+                    withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        exitSelectionMode()
+                    }
+                }
+            }.show()
     }
 
     private fun openEditor(title: String, card: BookMemoCard? = null) {
@@ -178,10 +255,10 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
     }
 
     private inner class MemoAdapter : RecyclerAdapter<BookMemoCard, ItemBookMemoCardBinding>(requireContext()) {
-        private var categoryNames: Map<String, BookMemoCategory> = emptyMap()
+        private var categoryNames: Map<String, String> = emptyMap()
         private val expanded = hashSetOf<String>()
 
-        fun setCategories(categories: Map<String, BookMemoCategory>) {
+        fun setCategories(categories: Map<String, String>) {
             categoryNames = categories
         }
 
@@ -195,9 +272,12 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
             payloads: MutableList<Any>
         ) {
             val isExpanded = item.id in expanded
-            binding.memoCardCategory.text = categoryNames[item.categoryId]?.name
+            binding.memoCardCategory.text = categoryNames[item.categoryId]
                 ?: getString(R.string.book_memo_category_empty)
             binding.memoCardTitle.text = item.title
+            binding.memoCardSelect.isVisible = selectionMode
+            binding.memoCardSelect.isChecked = item.id in selectedCardIds
+            binding.memoCardMore.isVisible = !selectionMode
             binding.memoCardContent.text = item.content
             binding.memoCardContent.maxLines = if (isExpanded) Int.MAX_VALUE else 3
             binding.memoCardContent.ellipsize = if (isExpanded) null else android.text.TextUtils.TruncateAt.END
@@ -209,8 +289,16 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
         override fun registerListener(holder: ItemViewHolder, binding: ItemBookMemoCardBinding) {
             binding.memoCardRoot.setOnClickListener {
                 val card = getItemByLayoutPosition(holder.layoutPosition) ?: return@setOnClickListener
-                if (!expanded.add(card.id)) expanded.remove(card.id)
-                notifyItemChanged(holder.bindingAdapterPosition)
+                if (selectionMode) {
+                    toggleSelection(card, holder)
+                } else {
+                    if (!expanded.add(card.id)) expanded.remove(card.id)
+                    notifyItemChanged(holder.bindingAdapterPosition)
+                }
+            }
+            binding.memoCardSelect.setOnClickListener {
+                val card = getItemByLayoutPosition(holder.layoutPosition) ?: return@setOnClickListener
+                if (selectionMode) toggleSelection(card, holder)
             }
             binding.memoCardMore.setOnClickListener {
                 getItemByLayoutPosition(holder.layoutPosition)?.let { showCardActions(it, binding.memoCardMore) }
@@ -228,5 +316,8 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
             }
         }
     }
+
+    private val categoryOptions: List<BookMemoCategoryOption>
+        get() = mergeBookMemoCategories(globalCategories, categoryOverrides)
 }
 

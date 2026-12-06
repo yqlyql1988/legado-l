@@ -13,6 +13,9 @@ import io.legado.app.base.BaseDialogFragment
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookMemoCard
 import io.legado.app.data.entities.BookMemoCategory
+import io.legado.app.data.entities.BookMemoCategoryOverride
+import io.legado.app.data.entities.BookMemoCategoryOption
+import io.legado.app.data.entities.mergeBookMemoCategories
 import io.legado.app.databinding.DialogBookMemoCardEditBinding
 import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.utils.setLayout
@@ -30,7 +33,7 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
     private val cardId get() = requireArguments().getString(ARG_CARD_ID).orEmpty()
     private val initialContent get() = requireArguments().getString(ARG_INITIAL_CONTENT).orEmpty()
     private var card: BookMemoCard? = null
-    private var categories = emptyList<BookMemoCategory>()
+    private var categories = emptyList<BookMemoCategoryOption>()
     private var saving = false
     private var readerActivity: ReadBookActivity? = null
 
@@ -60,8 +63,11 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
             val loaded = withContext(IO) {
                 appDb.bookMemoCategoryDao.ensureDefaults()
                 val saved = appDb.bookMemoCardDao.get(cardId).also { card = it }
-                categories = appDb.bookMemoCategoryDao.all().filter {
-                    !it.hidden || it.id == saved?.categoryId
+                val global = appDb.bookMemoCategoryDao.all()
+                val overrides = appDb.bookMemoCategoryOverrideDao.forBook(bookUrl)
+                categories = mergeBookMemoCategories(global, overrides).filter {
+                    !it.hidden || it.id == saved?.categoryId ||
+                        it.id == BookMemoCategory.UNCATEGORIZED_ID
                 }
                 saved
             }
@@ -101,12 +107,9 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
     private fun save() {
         if (saving) return
         val title = binding.memoCardTitleInput.text?.toString()?.trim().orEmpty()
-        if (title.isBlank()) {
-            binding.memoCardTitleInput.error = getString(R.string.book_memo_title)
-            return
-        }
         val category = categories.getOrNull(binding.memoCardCategorySpinner.selectedItemPosition)
-            ?: BookMemoCategory.defaults().last()
+            ?: categories.firstOrNull()
+            ?: return
         val previous = card
         val now = System.currentTimeMillis()
         val draft = BookMemoCard(

@@ -13,6 +13,12 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical">
 
+        <CheckBox
+            android:id="@+id/memo_card_select"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/memo_card_category"
             android:layout_width="wrap_content"

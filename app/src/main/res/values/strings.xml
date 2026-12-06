@@ -1909,6 +1909,11 @@
     <string name="book_memo_search">Search memos</string>
     <string name="book_memo_cards_empty">No memos yet. Tap Add below.</string>
     <string name="book_memo_add">Add memo</string>
+    <string name="book_memo_batch_delete">Batch delete</string>
+    <string name="book_memo_batch_confirm">Delete selected (%1$d)</string>
+    <string name="book_memo_batch_cancel">Cancel selection</string>
+    <string name="book_memo_batch_select_title">Select memos</string>
+    <string name="book_memo_batch_delete_confirm">Delete the selected %1$d memos?</string>
     <string name="book_memo_actions">Memo actions</string>
     <string name="book_memo_title">Title</string>
     <string name="book_memo_content">Details</string>
@@ -1917,6 +1922,10 @@
     <string name="book_memo_edit_title">Edit memo</string>
     <string name="book_memo_delete_confirm">Delete this memo?</string>
     <string name="book_memo_category_manage">Manage memo categories</string>
+    <string name="book_memo_category_global">Global defaults</string>
+    <string name="book_memo_category_book">This book</string>
+    <string name="book_memo_category_remove">Remove from this book</string>
+    <string name="book_memo_category_reset">Restore global default</string>
     <string name="book_memo_category_add">Add category</string>
     <string name="book_memo_category_name">Category name</string>
     <string name="book_memo_category_rename">Rename category</string>
