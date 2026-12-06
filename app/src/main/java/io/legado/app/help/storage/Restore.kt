@@ -320,6 +320,14 @@ object Restore {
         fileToListT<io.legado.app.data.entities.BookMemoCard>(path, "bookMemoCard.json")?.let { cards ->
             appDb.bookMemoCardDao.restore(cards.filter { it.bookUrl in restoredBookUrls })
         }
+        fileToListT<io.legado.app.data.entities.BookMemoCardImage>(
+            path, "bookMemoCardImage.json"
+        )?.let { images ->
+            appDb.bookMemoCardImageDao.restore(images.filter { image ->
+                image.bookUrl in restoredBookUrls &&
+                    appDb.bookMemoCardDao.get(image.cardId)?.bookUrl == image.bookUrl
+            })
+        }
         val reviews = fileToListT<BookReview>(path, "bookReview.json")
         val reviewDeletions = fileToListT<io.legado.app.data.entities.BookReviewDeletion>(
             path, "bookReviewDeletion.json"
@@ -715,6 +723,7 @@ object Restore {
         }
         coverRestoreResult.getOrThrow()
         restoreBackupMediaDirectory(File(path), appCtx.externalFiles, readRecordCoverDirectory).getOrThrow()
+        restoreBackupMediaDirectory(File(path), appCtx.externalFiles, "memo-images").getOrThrow()
         backgroundRestoreResult?.getOrThrow()
         if (!restoredAutoTasks.isNullOrEmpty()) {
             appDb.autoTaskRuleDao.upsert(*restoredAutoTasks.toTypedArray())

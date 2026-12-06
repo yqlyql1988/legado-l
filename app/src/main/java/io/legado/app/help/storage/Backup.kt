@@ -11,6 +11,7 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookMemo
 import io.legado.app.data.entities.BookMemoCard
+import io.legado.app.data.entities.BookMemoCardImage
 import io.legado.app.data.entities.BookMemoCategory
 import io.legado.app.data.entities.BookMemoCategoryOverride
 import io.legado.app.exception.NoStackTraceException
@@ -58,6 +59,7 @@ private data class BookMemoBackupData(
     val books: List<Book>,
     val memos: List<BookMemo>,
     val cards: List<BookMemoCard>,
+    val cardImages: List<BookMemoCardImage>,
     val categories: List<BookMemoCategory>,
     val categoryOverrides: List<BookMemoCategoryOverride>,
 )
@@ -66,7 +68,7 @@ internal fun selectedBackupFileNames(isEnabled: (String) -> Boolean): List<Strin
     buildList {
         if (isEnabled(BackupConfig.bookshelfContentKey)) {
             addAll(listOf("bookshelf.json", "bookGroup.json", "bookMemo.json",
-                "bookMemoCard.json", "bookMemoCategory.json", "bookMemoCategoryOverride.json"))
+                "bookMemoCard.json", "bookMemoCardImage.json", "bookMemoCategory.json", "bookMemoCategoryOverride.json"))
         }
         if (isEnabled(BackupConfig.annotationContentKey)) {
             addAll(listOf("bookmark.json", "highlight.json", "highlightRule.json",
@@ -289,6 +291,7 @@ object Backup {
                 appDb.bookDao.all,
                 appDb.bookMemoDao.all(),
                 appDb.bookMemoCardDao.all(),
+                appDb.bookMemoCardImageDao.all(),
                 appDb.bookMemoCategoryDao.all(),
                 appDb.bookMemoCategoryOverrideDao.all(),
             )
@@ -296,6 +299,7 @@ object Backup {
         val books = backupData.books
         val memos = backupData.memos
         val memoCards = backupData.cards
+        val memoCardImages = backupData.cardImages
         val memoCategories = backupData.categories
         val memoCategoryOverrides = backupData.categoryOverrides
         writeListToJson(
@@ -311,6 +315,7 @@ object Backup {
         )
         writeListToJson(memos, "bookMemo.json", backupPath, writeEmpty = true)
         writeListToJson(memoCards, "bookMemoCard.json", backupPath, writeEmpty = true)
+        writeListToJson(memoCardImages, "bookMemoCardImage.json", backupPath, writeEmpty = true)
         writeListToJson(memoCategories, "bookMemoCategory.json", backupPath, writeEmpty = true)
         writeListToJson(memoCategoryOverrides, "bookMemoCategoryOverride.json", backupPath, writeEmpty = true)
         val annotationFiles = appDb.runInTransaction(Callable {
@@ -507,6 +512,7 @@ object Backup {
                 backupPersistedCovers,
                 backupOtherCovers,
                 backupBackgrounds,
+                includeMemoImages = BackupConfig.bookshelfContentKey in enabledContentKeys,
             ).map { it.absolutePath }
         )
         FileUtils.delete(workingZipFile.absolutePath)

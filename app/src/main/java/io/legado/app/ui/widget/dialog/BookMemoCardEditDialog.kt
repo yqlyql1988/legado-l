@@ -6,26 +6,38 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.ArrayAdapter
+import android.widget.ImageView
+import android.widget.LinearLayout
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.base.BaseDialogFragment
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookMemoCard
+import io.legado.app.data.entities.BookMemoCardImage
 import io.legado.app.data.entities.BookMemoCategory
 import io.legado.app.data.entities.BookMemoCategoryOverride
 import io.legado.app.data.entities.BookMemoCategoryOption
 import io.legado.app.data.entities.mergeBookMemoCategories
 import io.legado.app.databinding.DialogBookMemoCardEditBinding
+import io.legado.app.help.glide.ImageLoader
+import io.legado.app.help.storage.BookMemoImageStore
 import io.legado.app.ui.book.read.ReadBookActivity
+import io.legado.app.ui.file.HandleFileContract
+import io.legado.app.ui.widget.dialog.PhotoDialog
 import io.legado.app.utils.setLayout
 import io.legado.app.utils.showSoftInput
+import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.toastOnUi
+import io.legado.app.utils.dpToPx
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.UUID
 
 class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card_edit) {
     private val binding by viewBinding(DialogBookMemoCardEditBinding::bind)
@@ -37,6 +49,17 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
     private var categories = emptyList<BookMemoCategoryOption>()
     private var saving = false
     private var readerActivity: ReadBookActivity? = null
+    private var existingImages = emptyList<BookMemoCardImage>()
+    private val pendingImages = mutableListOf<PendingImage>()
+    private val removedImageIds = mutableSetOf<String>()
+    private val selectImage = registerForActivityResult(HandleFileContract()) { result ->
+        result.uri?.let { addImage(it) }
+    }
+
+    private data class PendingImage(
+        val id: String,
+        val stored: io.legado.app.help.storage.StoredBookMemoImage,
+    )
 
     override fun onStart() {
         super.onStart()
@@ -64,6 +87,7 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
             val loaded = withContext(IO) {
                 appDb.bookMemoCategoryDao.ensureDefaults()
                 val saved = appDb.bookMemoCardDao.get(cardId).also { card = it }
+                existingImages = saved?.let { appDb.bookMemoCardImageDao.forCard(it.id) }.orEmpty()
                 val global = appDb.bookMemoCategoryDao.all()
                 val overrides = appDb.bookMemoCategoryOverrideDao.forBook(bookUrl)
                 categories = mergeBookMemoCategories(global, overrides).filter {
@@ -92,6 +116,7 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
             val selectedId = source?.categoryId ?: BookMemoCategory.UNCATEGORIZED_ID
             val selected = categories.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
             binding.memoCardCategorySpinner.setSelection(selected)
+            renderImages()
             if (initialContent.isNotBlank() || appendContent?.isNotBlank() == true) {
                 binding.memoCardContentInput.requestFocus()
                 binding.memoCardContentInput.post { binding.memoCardContentInput.showSoftInput() }
@@ -110,6 +135,9 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
             }
         )
         binding.memoCardCancel.setOnClickListener { dismiss() }
+        binding.memoCardAddImage.setOnClickListener {
+            selectImage.launch { mode = HandleFileContract.IMAGE }
+        }
         binding.memoCardSave.setOnClickListener { save() }
     }
 
@@ -135,7 +163,33 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
         saving = true
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                withContext(IO) { appDb.bookMemoCardDao.save(draft) }
+                withContext(IO) {
+                    appDb.runInTransaction {
+                        appDb.bookMemoCardDao.save(draft)
+                        removedImageIds.forEach { imageId ->
+                            appDb.bookMemoCardImageDao.forCard(draft.id)
+                                .firstOrNull { it.id == imageId }
+                                ?.let { appDb.bookMemoCardImageDao.delete(it) }
+                        }
+                        val nextOrder = appDb.bookMemoCardImageDao.maxSortOrder(draft.id) + 1
+                        pendingImages.forEachIndexed { index, pending ->
+                            appDb.bookMemoCardImageDao.insert(
+                                BookMemoCardImage(
+                                    id = pending.id,
+                                    bookUrl = bookUrl,
+                                    cardId = draft.id,
+                                    fileName = pending.stored.fileName,
+                                    thumbnailFileName = pending.stored.thumbnailFileName,
+                                    width = pending.stored.width,
+                                    height = pending.stored.height,
+                                    sortOrder = nextOrder + index,
+                                )
+                            )
+                        }
+                    }
+                    existingImages.filter { it.id in removedImageIds }
+                        .forEach { BookMemoImageStore.delete(requireContext(), it) }
+                }
                 dismiss()
             } catch (error: CancellationException) {
                 throw error
@@ -144,6 +198,84 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
                 saving = false
             }
         }
+    }
+
+    private fun addImage(uri: android.net.Uri) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val pending = withContext(IO) {
+                val id = UUID.randomUUID().toString()
+                BookMemoImageStore.copyFromUri(requireContext(), uri, id)?.let {
+                    PendingImage(id, it)
+                }
+            }
+            if (pending != null) {
+                pendingImages += pending
+                renderImages()
+            } else {
+                toastOnUi(getString(R.string.book_memo_image_failed))
+            }
+        }
+    }
+
+    private fun renderImages() {
+        if (!isAdded || view == null) return
+        binding.memoCardImages.removeAllViews()
+        val visibleImages = existingImages.filterNot { it.id in removedImageIds }
+        visibleImages.forEach { image ->
+            addImageView(
+                BookMemoImageStore.file(requireContext(), image.thumbnailFileName),
+                onRemove = {
+                    removedImageIds += image.id
+                    renderImages()
+                },
+            ) {
+                showDialogFragment(PhotoDialog(
+                    BookMemoImageStore.file(requireContext(), image.fileName).absolutePath
+                ))
+            }
+        }
+        pendingImages.forEach { image ->
+            addImageView(
+                BookMemoImageStore.file(requireContext(), image.stored.thumbnailFileName),
+                onRemove = {
+                    pendingImages.remove(image)
+                    BookMemoImageStore.delete(
+                        requireContext(),
+                        BookMemoCardImage(
+                            id = image.id,
+                            fileName = image.stored.fileName,
+                            thumbnailFileName = image.stored.thumbnailFileName,
+                        )
+                    )
+                    renderImages()
+                },
+            ) {
+                showDialogFragment(PhotoDialog(
+                    BookMemoImageStore.file(requireContext(), image.stored.fileName).absolutePath
+                ))
+            }
+        }
+        binding.memoCardImages.isVisible = visibleImages.isNotEmpty() || pendingImages.isNotEmpty()
+    }
+
+    private fun addImageView(
+        file: java.io.File,
+        onRemove: () -> Unit,
+        onClick: () -> Unit,
+    ) {
+        val imageView = ImageView(requireContext()).apply {
+            layoutParams = LinearLayout.LayoutParams(88.dpToPx(), 88.dpToPx()).apply {
+                marginEnd = 8.dpToPx()
+            }
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setOnClickListener { onClick() }
+            setOnLongClickListener {
+                onRemove()
+                true
+            }
+        }
+        ImageLoader.load(requireContext(), file).into(imageView)
+        binding.memoCardImages.addView(imageView)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

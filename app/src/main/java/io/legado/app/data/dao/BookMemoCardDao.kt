@@ -11,10 +11,10 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface BookMemoCardDao {
-    @Query("select * from book_memo_cards where bookUrl = :bookUrl order by updatedAt desc, createdAt desc")
+    @Query("select * from book_memo_cards where bookUrl = :bookUrl order by sortOrder, updatedAt desc, createdAt desc")
     fun flowByBook(bookUrl: String): Flow<List<BookMemoCard>>
 
-    @Query("select * from book_memo_cards where bookUrl = :bookUrl order by updatedAt desc, createdAt desc")
+    @Query("select * from book_memo_cards where bookUrl = :bookUrl order by sortOrder, updatedAt desc, createdAt desc")
     fun byBook(bookUrl: String): List<BookMemoCard>
 
     @Query("select * from book_memo_cards where id = :id")
@@ -22,6 +22,9 @@ interface BookMemoCardDao {
 
     @Query("select * from book_memo_cards order by updatedAt desc, createdAt desc")
     fun all(): List<BookMemoCard>
+
+    @Query("select coalesce(max(sortOrder), -1) from book_memo_cards where bookUrl = :bookUrl")
+    fun maxSortOrder(bookUrl: String): Long
 
     @Query("select exists(select 1 from books where bookUrl = :bookUrl)")
     fun hasBook(bookUrl: String): Boolean
@@ -41,8 +44,17 @@ interface BookMemoCardDao {
         val previous = get(card.id)
         insert(card.copy(
             createdAt = previous?.createdAt ?: card.createdAt,
+            sortOrder = previous?.sortOrder ?: (maxSortOrder(card.bookUrl) + 1),
             updatedAt = maxOf(card.updatedAt, (previous?.updatedAt ?: 0L) + 1),
         ))
+    }
+
+    @Query("update book_memo_cards set sortOrder = :sortOrder where id = :id and bookUrl = :bookUrl")
+    fun setSortOrder(bookUrl: String, id: String, sortOrder: Long)
+
+    @Transaction
+    fun reorder(bookUrl: String, orderedIds: List<String>) {
+        orderedIds.forEachIndexed { index, id -> setSortOrder(bookUrl, id, index.toLong()) }
     }
 
     @Transaction
