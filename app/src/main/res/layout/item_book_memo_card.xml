@@ -38,23 +38,13 @@
             android:textSize="16sp" />
 
         <ImageButton
-            android:id="@+id/memo_card_move_up"
+            android:id="@+id/memo_card_drag_handle"
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/book_memo_move_up"
-            android:padding="10dp"
-            android:src="@drawable/ic_arrow_drop_up"
-            android:tint="@color/secondaryText" />
-
-        <ImageButton
-            android:id="@+id/memo_card_move_down"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/book_memo_move_down"
-            android:padding="10dp"
-            android:src="@drawable/ic_arrow_drop_down"
+            android:contentDescription="@string/drag_to_reorder"
+            android:padding="8dp"
+            android:src="@drawable/ic_menu"
             android:tint="@color/secondaryText" />
 
         <ImageButton

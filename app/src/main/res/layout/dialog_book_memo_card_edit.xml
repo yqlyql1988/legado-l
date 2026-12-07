@@ -56,7 +56,10 @@
                 android:scrollbarAlwaysDrawVerticalTrack="true"
                 android:scrollbarDefaultDelayBeforeFade="0"
                 android:scrollbarFadeDuration="0"
+                android:scrollbarSize="9dp"
                 android:scrollbarStyle="insideInset"
+                android:scrollbarThumbVertical="@drawable/memo_scrollbar_thumb"
+                android:scrollbarTrackVertical="@drawable/memo_scrollbar_track"
                 android:scrollbars="vertical" />
         </io.legado.app.ui.widget.text.TextInputLayout>
 
