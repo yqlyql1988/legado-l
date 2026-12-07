@@ -52,6 +52,11 @@
                 android:gravity="top|start"
                 android:hint="@string/book_memo_content"
                 android:inputType="textCapSentences|textMultiLine"
+                android:fadeScrollbars="false"
+                android:scrollbarAlwaysDrawVerticalTrack="true"
+                android:scrollbarDefaultDelayBeforeFade="0"
+                android:scrollbarFadeDuration="0"
+                android:scrollbarStyle="insideInset"
                 android:scrollbars="vertical" />
         </io.legado.app.ui.widget.text.TextInputLayout>
 

@@ -44,6 +44,7 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
     private val bookUrl get() = requireArguments().getString(ARG_BOOK_URL).orEmpty()
     private val cardId get() = requireArguments().getString(ARG_CARD_ID).orEmpty()
     private val initialContent get() = requireArguments().getString(ARG_INITIAL_CONTENT).orEmpty()
+    private val initialCategoryId get() = requireArguments().getString(ARG_INITIAL_CATEGORY_ID)
     private val appendContent get() = requireArguments().getString(ARG_APPEND_CONTENT)
     private var card: BookMemoCard? = null
     private var categories = emptyList<BookMemoCategoryOption>()
@@ -81,6 +82,21 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
         readerActivity?.let { it.bottomDialog++ }
         binding.root.setBackgroundColor(requireContext().getColor(R.color.background))
         binding.memoCardTitleInput.doAfterTextChanged { binding.memoCardTitleInput.error = null }
+        binding.memoCardContentInput.apply {
+            isVerticalScrollBarEnabled = true
+            isScrollbarFadingEnabled = false
+            setOnTouchListener { view, event ->
+                when (event.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN,
+                    android.view.MotionEvent.ACTION_MOVE ->
+                        view.parent?.requestDisallowInterceptTouchEvent(true)
+                    android.view.MotionEvent.ACTION_UP,
+                    android.view.MotionEvent.ACTION_CANCEL ->
+                        view.parent?.requestDisallowInterceptTouchEvent(false)
+                }
+                false
+            }
+        }
         binding.memoCardContentInput.setText(savedInstanceState?.getString(ARG_CONTENT).orEmpty())
         binding.memoCardTagsInput.setText(savedInstanceState?.getString(ARG_TAGS).orEmpty())
         viewLifecycleOwner.lifecycleScope.launch {
@@ -113,7 +129,9 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
             binding.memoCardCategorySpinner.adapter = ArrayAdapter(
                 requireContext(), android.R.layout.simple_spinner_item, names
             ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
-            val selectedId = source?.categoryId ?: BookMemoCategory.UNCATEGORIZED_ID
+            val selectedId = source?.categoryId
+                ?: initialCategoryId?.takeIf { id -> categories.any { it.id == id } }
+                ?: BookMemoCategory.UNCATEGORIZED_ID
             val selected = categories.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
             binding.memoCardCategorySpinner.setSelection(selected)
             renderImages()
@@ -289,17 +307,24 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
         private const val ARG_BOOK_URL = "bookUrl"
         private const val ARG_CARD_ID = "cardId"
         private const val ARG_INITIAL_CONTENT = "initialContent"
+        private const val ARG_INITIAL_CATEGORY_ID = "initialCategoryId"
         private const val ARG_APPEND_CONTENT = "appendContent"
         private const val ARG_TITLE_VALUE = "titleValue"
         private const val ARG_CONTENT = "content"
         private const val ARG_TAGS = "tags"
 
-        fun create(bookUrl: String, initialContent: String = "", card: BookMemoCard? = null) =
+        fun create(
+            bookUrl: String,
+            initialContent: String = "",
+            card: BookMemoCard? = null,
+            initialCategoryId: String? = null,
+        ) =
             BookMemoCardEditDialog().apply {
                 arguments = Bundle().apply {
                     putString(ARG_BOOK_URL, bookUrl)
                     putString(ARG_CARD_ID, card?.id.orEmpty())
                     putString(ARG_INITIAL_CONTENT, initialContent)
+                    putString(ARG_INITIAL_CATEGORY_ID, initialCategoryId)
                     putString(ARG_TITLE_VALUE, card?.title)
                     putString(ARG_CONTENT, card?.content)
                     putString(ARG_TAGS, card?.tags)

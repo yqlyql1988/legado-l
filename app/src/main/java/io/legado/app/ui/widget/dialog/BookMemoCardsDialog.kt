@@ -272,7 +272,14 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
     }
 
     private fun openEditor(title: String, card: BookMemoCard? = null) {
-        showDialogFragment(BookMemoCardEditDialog.create(bookUrl, title, card))
+        showDialogFragment(
+            BookMemoCardEditDialog.create(
+                bookUrl,
+                initialContent = title,
+                card = card,
+                initialCategoryId = selectedCategory,
+            )
+        )
     }
 
     private fun openAppendEditor(card: BookMemoCard) {
