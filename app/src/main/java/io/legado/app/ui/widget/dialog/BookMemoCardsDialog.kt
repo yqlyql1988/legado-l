@@ -13,6 +13,8 @@ import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.ItemTouchHelper
 import io.legado.app.R
 import io.legado.app.base.BaseDialogFragment
 import io.legado.app.base.adapter.ItemViewHolder
@@ -37,14 +39,12 @@ import io.legado.app.utils.setLayout
 import io.legado.app.utils.showDialogFragment
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import io.noties.markwon.Markwon
 import io.noties.markwon.ext.tables.TablePlugin
+import io.legado.app.ui.widget.recycler.ItemTouchCallback
 
 class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) {
     private val binding by viewBinding(DialogBookMemoCardsBinding::bind)
@@ -60,9 +60,9 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
     private var query = ""
     private var selectionMode = false
     private val selectedCardIds = linkedSetOf<String>()
-    private val moveJobs = mutableMapOf<View, Job>()
     private var readerActivity: ReadBookActivity? = null
     private lateinit var markwon: Markwon
+    private lateinit var itemTouchHelper: ItemTouchHelper
 
     override fun onStart() {
         super.onStart()
@@ -79,12 +79,6 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
         readerActivity?.let { it.bottomDialog-- }
         readerActivity = null
         super.onDismiss(dialog)
-    }
-
-    override fun onDestroyView() {
-        moveJobs.values.forEach(Job::cancel)
-        moveJobs.clear()
-        super.onDestroyView()
     }
 
     private fun updateLayout() {
@@ -108,6 +102,10 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
         }
         binding.memoCardsList.layoutManager = LinearLayoutManager(requireContext())
         binding.memoCardsList.adapter = adapter
+        itemTouchHelper = ItemTouchHelper(ItemTouchCallback(adapter).apply {
+            isCanDrag = false
+        })
+        itemTouchHelper.attachToRecyclerView(binding.memoCardsList)
         binding.memoCardsSearch.doAfterTextChanged {
             query = it?.toString().orEmpty()
             selectedCardIds.clear()
@@ -323,44 +321,13 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
         }.show()
     }
 
-    private fun moveCard(cardId: String, direction: Int) {
-        viewLifecycleOwner.lifecycleScope.launch(IO) {
-            moveCardNow(cardId, direction)
-        }
-    }
-
-    private fun startRepeatingMove(button: View, cardId: String, direction: Int) {
-        stopRepeatingMove(button)
-        moveJobs[button] = viewLifecycleOwner.lifecycleScope.launch(IO) {
-            if (!moveCardNow(cardId, direction)) return@launch
-            delay(350)
-            while (isActive) {
-                if (!moveCardNow(cardId, direction)) break
-                delay(140)
-            }
-        }
-    }
-
-    private fun stopRepeatingMove(button: View) {
-        moveJobs.remove(button)?.cancel()
-    }
-
-    private fun moveCardNow(cardId: String, direction: Int): Boolean {
-        val current = appDb.bookMemoCardDao.byBook(bookUrl)
-        val currentIndex = current.indexOfFirst { it.id == cardId }
-        val targetIndex = currentIndex + direction
-        if (currentIndex < 0 || targetIndex !in current.indices) return false
-        val ordered = current.map { it.id }.toMutableList()
-        ordered[currentIndex] = ordered[targetIndex]
-        ordered[targetIndex] = cardId
-        appDb.bookMemoCardDao.reorder(bookUrl, ordered)
-        return true
-    }
-
-    private inner class MemoAdapter : RecyclerAdapter<BookMemoCard, ItemBookMemoCardBinding>(requireContext()) {
+    private inner class MemoAdapter :
+        RecyclerAdapter<BookMemoCard, ItemBookMemoCardBinding>(requireContext()),
+        ItemTouchCallback.Callback {
         private var categoryNames: Map<String, String> = emptyMap()
         private var imagesByCard: Map<String, List<BookMemoCardImage>> = emptyMap()
         private val expanded = hashSetOf<String>()
+        private var isMoved = false
 
         fun setCategories(categories: Map<String, String>) {
             categoryNames = categories
@@ -386,11 +353,7 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
             binding.memoCardSelect.isVisible = selectionMode
             binding.memoCardSelect.isChecked = item.id in selectedCardIds
             binding.memoCardMore.isVisible = !selectionMode && !selectionOnly
-            binding.memoCardMoveUp.isVisible = !selectionMode && !selectionOnly
-            binding.memoCardMoveDown.isVisible = !selectionMode && !selectionOnly
-            val itemIndex = cards.indexOfFirst { it.id == item.id }
-            binding.memoCardMoveUp.isEnabled = itemIndex > 0
-            binding.memoCardMoveDown.isEnabled = itemIndex >= 0 && itemIndex < cards.lastIndex
+            binding.memoCardDragHandle.isVisible = !selectionMode && !selectionOnly
             markwon.setMarkdown(binding.memoCardContent, item.content)
             binding.memoCardContent.maxLines = if (isExpanded) Int.MAX_VALUE else 3
             binding.memoCardContent.ellipsize = if (isExpanded) null else android.text.TextUtils.TruncateAt.END
@@ -441,29 +404,42 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
                 val card = getItemByLayoutPosition(holder.layoutPosition) ?: return@setOnClickListener
                 if (selectionMode) toggleSelection(card, holder)
             }
-            setupMoveButton(binding.memoCardMoveUp, holder, -1)
-            setupMoveButton(binding.memoCardMoveDown, holder, 1)
+            binding.memoCardDragHandle.setOnTouchListener { _, event ->
+                if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN &&
+                    !selectionMode && !selectionOnly
+                ) {
+                    itemTouchHelper.startDrag(holder)
+                }
+                false
+            }
             binding.memoCardMore.setOnClickListener {
                 getItemByLayoutPosition(holder.layoutPosition)?.let { showCardActions(it, binding.memoCardMore) }
             }
         }
 
-        private fun setupMoveButton(button: View, holder: ItemViewHolder, direction: Int) {
-            button.setOnClickListener {
-                getItemByLayoutPosition(holder.layoutPosition)?.let { moveCard(it.id, direction) }
+        override fun swap(srcPosition: Int, targetPosition: Int): Boolean {
+            if (selectionMode || selectionOnly) return false
+            swapItem(srcPosition, targetPosition)
+            isMoved = true
+            return true
+        }
+
+        override fun onClearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
+            if (isMoved) {
+                persistOrder()
+                isMoved = false
             }
-            button.setOnLongClickListener {
-                getItemByLayoutPosition(holder.layoutPosition)?.let {
-                    startRepeatingMove(button, it.id, direction)
-                }
-                true
+        }
+
+        private fun persistOrder() {
+            val visibleIds = getItems().map { it.id }
+            val visibleSet = visibleIds.toSet()
+            var visibleIndex = 0
+            val orderedIds = cards.map { card ->
+                if (card.id in visibleSet) visibleIds[visibleIndex++] else card.id
             }
-            button.setOnTouchListener { _, event ->
-                when (event.actionMasked) {
-                    android.view.MotionEvent.ACTION_UP,
-                    android.view.MotionEvent.ACTION_CANCEL -> stopRepeatingMove(button)
-                }
-                false
+            viewLifecycleOwner.lifecycleScope.launch(IO) {
+                appDb.bookMemoCardDao.reorder(bookUrl, orderedIds)
             }
         }
     }
