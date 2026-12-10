@@ -446,6 +446,51 @@
                 android:textSize="12sp" />
 
             <LinearLayout
+                android:id="@+id/selected_trend_panel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="4dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="4dp"
+                android:paddingBottom="8dp"
+                android:visibility="gone">
+
+                <androidx.appcompat.widget.AppCompatImageButton
+                    android:id="@+id/previous_trend"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/read_statistics_previous_item"
+                    android:rotation="180"
+                    android:scaleType="centerInside"
+                    app:srcCompat="@drawable/ic_arrow_right"
+                    app:tint="@color/read_statistics_nav_tint" />
+
+                <TextView
+                    android:id="@+id/tv_selected_trend"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:accessibilityLiveRegion="polite"
+                    android:gravity="center"
+                    android:textColor="@color/primaryText"
+                    android:textSize="15sp" />
+
+                <androidx.appcompat.widget.AppCompatImageButton
+                    android:id="@+id/next_trend"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/read_statistics_next_item"
+                    android:scaleType="centerInside"
+                    app:srcCompat="@drawable/ic_arrow_right"
+                    app:tint="@color/read_statistics_nav_tint" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/hour_details"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -552,21 +597,58 @@
                     android:textSize="12sp" />
 
                 <LinearLayout
-                    android:id="@+id/day_rank_header"
+                    android:id="@+id/selected_day_panel"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
+                    android:layout_marginTop="10dp"
                     android:gravity="center_vertical"
-                    android:orientation="horizontal">
+                    android:orientation="horizontal"
+                    android:paddingStart="4dp"
+                    android:paddingTop="8dp"
+                    android:paddingEnd="4dp"
+                    android:paddingBottom="8dp"
+                    android:visibility="gone">
+
+                    <androidx.appcompat.widget.AppCompatImageButton
+                        android:id="@+id/previous_day"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/read_statistics_previous_day"
+                        android:rotation="180"
+                        android:scaleType="centerInside"
+                        app:srcCompat="@drawable/ic_arrow_right"
+                        app:tint="@color/read_statistics_nav_tint" />
 
                     <TextView
                         android:id="@+id/tv_selected_day"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginEnd="8dp"
                         android:layout_weight="1"
+                        android:accessibilityLiveRegion="polite"
+                        android:gravity="center"
                         android:textColor="@color/primaryText"
-                        android:textSize="14sp" />
+                        android:textSize="15sp" />
+
+                    <androidx.appcompat.widget.AppCompatImageButton
+                        android:id="@+id/next_day"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/read_statistics_next_day"
+                        android:scaleType="centerInside"
+                        app:srcCompat="@drawable/ic_arrow_right"
+                        app:tint="@color/read_statistics_nav_tint" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/day_rank_header"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="end"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
 
                     <TextView
                         android:id="@+id/tv_day_rank_scope"
@@ -641,24 +723,6 @@
             android:text="@string/read_statistics_rank_hint"
             android:textColor="@color/secondaryText"
             android:textSize="12sp" />
-
-        <FrameLayout
-            android:id="@+id/toggle_rank"
-            android:layout_width="match_parent"
-            android:layout_height="24dp"
-            android:layout_marginTop="4dp"
-            android:clickable="true"
-            android:contentDescription="@string/read_statistics_expand_rank_books"
-            android:focusable="true"
-            android:foreground="?attr/selectableItemBackgroundBorderless">
-
-            <View
-                android:layout_width="44dp"
-                android:layout_height="4dp"
-                android:layout_gravity="center"
-                android:alpha="0.5"
-                android:background="@drawable/bg_review_drag_handle" />
-        </FrameLayout>
 
         <TextView
             android:id="@+id/tv_empty"

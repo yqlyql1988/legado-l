@@ -63,7 +63,6 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
         set(value) {
             LocalConfig.putInt("readRecordSort", value)
         }
-    private var booksExpanded = false
     private var records: List<ReadRecordShow> = emptyList()
     private var lastSnapshot: ReadStatisticsSnapshot? = null
     private val searchView: SearchView by lazy {
@@ -90,8 +89,6 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
                     }
                 }
 
-                override fun onRankExpandedChanged(expanded: Boolean) = Unit
-
                 override fun scrollToTop() {
                     binding.recyclerView.scrollToPosition(0)
                 }
@@ -113,7 +110,6 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         panel.saveState(outState)
-        outState.putBoolean("recordBooksExpanded", booksExpanded)
         super.onSaveInstanceState(outState)
     }
 
@@ -186,18 +182,11 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
     }
 
     private fun initView(savedInstanceState: Bundle?) {
-        savedInstanceState?.let {
-            booksExpanded = it.getBoolean("recordBooksExpanded", false)
-            panel.restoreState(it)
-        }
+        savedInstanceState?.let { panel.restoreState(it) }
         adapter.addHeaderView { statisticsHeader }
         adapter.addHeaderView { listHeader }
         binding.recyclerView.adapter = adapter
         binding.recyclerView.applyNavigationBarPadding()
-        listHeader.toggleRecordBooks.setOnClickListener {
-            booksExpanded = !booksExpanded
-            updateRecordList()
-        }
         initSearchView()
     }
 
@@ -232,15 +221,9 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
                     ?: o1.displayAuthor.cnCompare(o2.displayAuthor)
             }
         }
-        // 搜索时自动展开，避免结果藏在折叠的列表里
-        if (query.isNotEmpty()) booksExpanded = true
         listHeader.tvListCount.text = getString(R.string.read_record_list_count, records.size)
-        listHeader.toggleRecordBooks.contentDescription = getString(
-            if (booksExpanded) R.string.read_record_collapse_books
-            else R.string.read_record_expand_books
-        )
-        listHeader.tvListEmpty.isVisible = booksExpanded && records.isEmpty()
-        adapter.setItems(if (booksExpanded) records else emptyList())
+        listHeader.tvListEmpty.isVisible = records.isEmpty()
+        adapter.setItems(records)
     }
 
     private fun loadCover(image: ImageView, record: ReadRecordShow) {

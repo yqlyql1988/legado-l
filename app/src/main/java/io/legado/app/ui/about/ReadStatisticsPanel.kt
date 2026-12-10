@@ -76,9 +76,6 @@ internal class ReadStatisticsPanel(
         /** 统计刷新完成后回调，宿主据此更新当前周期的书籍列表。 */
         fun onStatisticsRendered(summary: ReadStatisticsSummary)
 
-        /** 排行／书籍列表的展开状态变化。 */
-        fun onRankExpandedChanged(expanded: Boolean)
-
         fun scrollToTop()
     }
 
@@ -105,10 +102,8 @@ internal class ReadStatisticsPanel(
     private var bookSpeeds: Map<Pair<String, String>, Long> = emptyMap()
     private var lastSummary: ReadStatisticsSummary? = null
     private var allSummary: ReadStatisticsSummary? = null
+    private var trendBarCount = 0
     private var dataJob: Job? = null
-
-    var rankExpanded = false
-        private set
 
     private val contentPrimary get() = activity.getCompatColor(R.color.primaryText)
     private val contentSecondary get() = activity.getCompatColor(R.color.secondaryText)
@@ -151,11 +146,10 @@ internal class ReadStatisticsPanel(
             dayBooksExpanded = !dayBooksExpanded
             lastSummary?.let { renderCalendar(it) }
         }
-        header.toggleRank.setOnClickListener {
-            rankExpanded = !rankExpanded
-            lastSummary?.let { allSummary?.let { all -> renderRankSection(it, all) } }
-            host.onRankExpandedChanged(rankExpanded)
-        }
+        header.previousTrend.setOnClickListener { selectTrend(-1) }
+        header.nextTrend.setOnClickListener { selectTrend(1) }
+        header.previousDay.setOnClickListener { selectDay(-1) }
+        header.nextDay.setOnClickListener { selectDay(1) }
         header.previousPeriod.setOnClickListener { movePeriod(-1) }
         header.nextPeriod.setOnClickListener { movePeriod(1) }
         header.tvPeriod.setOnClickListener { showPeriodPicker() }
@@ -175,6 +169,8 @@ internal class ReadStatisticsPanel(
         header.periodTabs.background = rounded(controlSurface, radius = 13)
         header.dateNav.background = rounded(controlSurface, radius = 13)
         header.selectedHourPanel.background = rounded(groupSurface, radius = 10)
+        header.selectedTrendPanel.background = rounded(groupSurface, radius = 10)
+        header.selectedDayPanel.background = rounded(groupSurface, radius = 10)
     }
 
     fun reload() {
@@ -215,7 +211,6 @@ internal class ReadStatisticsPanel(
         outState.putInt("selectedHour", selectedHour)
         outState.putString("day", selectedDay)
         outState.putInt("selectedTrend", selectedTrend)
-        outState.putBoolean("rankExpanded", rankExpanded)
     }
 
     fun restoreState(state: Bundle) {
@@ -229,7 +224,6 @@ internal class ReadStatisticsPanel(
         selectedHour = state.getInt("selectedHour", -1)
         if (state.containsKey("day")) selectedDay = state.getString("day")
         selectedTrend = state.getInt("selectedTrend", -1)
-        rankExpanded = state.getBoolean("rankExpanded", false)
     }
 
     private fun earliestDate(): LocalDate {
@@ -605,15 +599,17 @@ internal class ReadStatisticsPanel(
                 button.setTextColor(if (selected) activity.accentColor else contentSecondary)
             }
             hourInterval.isVisible = hours
-            hourDetails.isVisible = hours
             calendarPanel.isVisible = !hours && period == ReadStatisticsPeriod.MONTH
             chart.isVisible = hours || period != ReadStatisticsPeriod.MONTH
             tvPeak.isVisible = chart.isVisible
-            tvEmpty.isVisible = rankExpanded && visibleBooks.isEmpty()
+            tvEmpty.isVisible = visibleBooks.isEmpty()
             allSummary = all
         }
         header.rankSection.isVisible = showRankSection
         if (showRankSection) renderRankSection(summary, all)
+        // 每次切换图表先隐藏详情面板，由当前图表按需显示，避免时段视图残留趋势明细
+        header.selectedTrendPanel.isVisible = false
+        header.selectedDayPanel.isVisible = false
         if (showHours || period == ReadStatisticsPeriod.DAY) {
             hourly = snapshot.hourlySummary(period, year, month, if (qualifiedOnly) minimum else 0, day,
                 AppConfig.readStatisticsIntervalHours)
@@ -641,22 +637,30 @@ internal class ReadStatisticsPanel(
     private fun renderRankSection(summary: ReadStatisticsSummary, all: ReadStatisticsSummary) {
         with(header) {
             rankSection.isVisible = true
-            tvRankHint.isVisible = rankExpanded
-            tvEmpty.isVisible = rankExpanded && summary.books.isEmpty()
+            tvRankHint.isVisible = true
+            tvEmpty.isVisible = summary.books.isEmpty()
             tvEmpty.setText(if (all.books.isEmpty()) R.string.read_statistics_empty
                 else R.string.read_statistics_filtered_empty)
-            toggleRank.contentDescription = activity.getString(
-                if (rankExpanded) R.string.read_statistics_collapse_rank_books
-                else R.string.read_statistics_expand_rank_books
-            )
         }
     }
 
-    private fun selectedMetrics(label: String, duration: Long, words: Long, wordDuration: Long): String =
-        activity.getString(
-            R.string.read_statistics_selected_metrics,
-            label, duration(duration), wordCount(words), speed(readWordsSpeed(words, wordDuration)),
+    /** 选中详情统一为两行：期间／时段 · 时长，次行用小字显示字数与速度。 */
+    private fun detailText(label: String, duration: Long, words: Long, wordDuration: Long): CharSequence {
+        val text = SpannableStringBuilder(
+            activity.getString(R.string.read_statistics_hour_detail, label, duration(duration))
         )
+        text.append("\n")
+        val start = text.length
+        text.append(
+            activity.getString(
+                R.string.read_statistics_hour_detail,
+                wordCount(words), speed(readWordsSpeed(words, wordDuration)),
+            )
+        )
+        text.setSpan(RelativeSizeSpan(.86f), start, text.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        text.setSpan(ForegroundColorSpan(contentSecondary), start, text.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        return text
+    }
 
     private fun renderChart(summary: ReadStatisticsSummary) {
         val bars = if (period == ReadStatisticsPeriod.ALL) {
@@ -671,29 +675,57 @@ internal class ReadStatisticsPanel(
                 ReadStatisticsBar(value.toString(), summary.days.filterKeys { it.startsWith(prefix) }.values.sum())
             }
         }
+        trendBarCount = bars.size
         header.chart.bars = bars
         header.chart.onBarSelected = { index ->
             selectedTrend = if (selectedTrend == index) -1 else index
             renderChart(summary)
         }
         header.chart.selectedIndex = selectedTrend
-        val peak = bars.maxByOrNull { it.duration }
-        header.tvPeak.text = if (selectedTrend in bars.indices) {
-            val bar = bars[selectedTrend]
-            val prefix = if (period == ReadStatisticsPeriod.ALL) "${bar.label}-"
-                else YearMonth.of(year, bar.label.toInt()).toString() + "-"
-            val words = summary.dayWords.filterKeys { it.startsWith(prefix) }.values.sum()
-            val wordDuration = summary.dayWordDurations.filterKeys { it.startsWith(prefix) }.values.sum()
-            val label = if (period == ReadStatisticsPeriod.ALL)
-                activity.getString(R.string.read_statistics_year_period, bar.label.toInt())
-            else activity.getString(R.string.read_statistics_month_period, year, bar.label.toInt())
-            selectedMetrics(label, bar.duration, words, wordDuration)
-        } else peak?.takeIf { it.duration > 0 }?.let {
-            val label = if (period == ReadStatisticsPeriod.ALL)
-                activity.getString(R.string.read_statistics_year_period, it.label.toInt())
-            else activity.getString(R.string.read_statistics_month_period, year, it.label.toInt())
-            activity.getString(R.string.read_statistics_peak, label, duration(it.duration))
-        }.orEmpty()
+        with(header) {
+            val selected = selectedTrend.takeIf { it in bars.indices }
+            selectedTrendPanel.isVisible = selected != null
+            if (selected != null) {
+                val bar = bars[selected]
+                val prefix = if (period == ReadStatisticsPeriod.ALL) "${bar.label}-"
+                    else YearMonth.of(year, bar.label.toInt()).toString() + "-"
+                val words = summary.dayWords.filterKeys { it.startsWith(prefix) }.values.sum()
+                val wordDuration = summary.dayWordDurations.filterKeys { it.startsWith(prefix) }.values.sum()
+                val label = if (period == ReadStatisticsPeriod.ALL)
+                    activity.getString(R.string.read_statistics_year_period, bar.label.toInt())
+                else activity.getString(R.string.read_statistics_month_period, year, bar.label.toInt())
+                tvSelectedTrend.text = detailText(label, bar.duration, words, wordDuration)
+                previousTrend.isEnabled = selected > 0
+                nextTrend.isEnabled = selected < bars.lastIndex
+            }
+            val peak = bars.maxByOrNull { it.duration }
+            tvPeak.text = peak?.takeIf { it.duration > 0 }?.let {
+                val label = if (period == ReadStatisticsPeriod.ALL)
+                    activity.getString(R.string.read_statistics_year_period, it.label.toInt())
+                else activity.getString(R.string.read_statistics_month_period, year, it.label.toInt())
+                activity.getString(R.string.read_statistics_peak, label, duration(it.duration))
+            }.orEmpty()
+        }
+    }
+
+    private fun selectTrend(offset: Int) {
+        val summary = lastSummary ?: return
+        if (trendBarCount <= 0) return
+        selectedTrend = (selectedTrend.coerceAtLeast(0) + offset).coerceIn(0, trendBarCount - 1)
+        renderChart(summary)
+    }
+
+    private fun selectDay(offset: Int) {
+        lastSummary ?: return
+        val current = selectedDay?.let { LocalDate.parse(it) } ?: LocalDate.of(year, month, day)
+        val target = current.plusDays(offset.toLong())
+        if (target.isBefore(earliestDate()) || target.isAfter(LocalDate.now())) return
+        year = target.year
+        month = target.monthValue
+        day = target.dayOfMonth
+        selectedDay = target.toString()
+        dayBooksExpanded = false
+        render()
     }
 
     private fun hourLabel(start: Int, end: Int) =
@@ -731,9 +763,11 @@ internal class ReadStatisticsPanel(
             nextHour.isVisible = selected != null
             hourDivider.isVisible = selected != null
             toggleHourBooks.isVisible = selected != null
+            hourDetails.isVisible = selected != null
             hourBooks.isVisible = selected != null && hourBooksExpanded
             if (selected == null) {
-                tvSelectedHour.text = activity.getString(R.string.read_statistics_tap_hour)
+                // 未选中时不显示提示文字，选中后由详情面板接管
+                tvSelectedHour.text = ""
                 hourBooks.removeAllViews()
                 return@with
             }
@@ -886,7 +920,9 @@ internal class ReadStatisticsPanel(
         }.orEmpty()
         header.dayBooks.removeAllViews()
         val day = selectedDay
-        header.dayRankHeader.isVisible = day != null
+        header.selectedDayPanel.isVisible = day != null
+        // 日历详情只展示日期、时长、字数和速度，不再显示书籍数量
+        header.dayRankHeader.isVisible = false
         header.toggleDayBooks.isVisible = day != null
         header.dayBooks.isVisible = day != null && dayBooksExpanded
         if (day == null) {
@@ -897,13 +933,14 @@ internal class ReadStatisticsPanel(
         val books = if (qualifiedOnly())
             dayBooks.visibleReadStatisticsBooks(AppConfig.readStatisticsDayMinimum) else dayBooks
         val parsed = LocalDate.parse(day)
-        header.tvSelectedDay.text = selectedMetrics(
+        header.tvSelectedDay.text = detailText(
             activity.getString(R.string.read_statistics_month_day, parsed.monthValue, parsed.dayOfMonth),
             summary.days[day] ?: books.sumOf { it.readTime },
             summary.dayWords[day] ?: 0L,
             summary.dayWordDurations[day] ?: 0L,
         )
-        header.tvDayRankScope.text = scopeCount(books.size)
+        header.previousDay.isEnabled = parsed > earliestDate()
+        header.nextDay.isEnabled = parsed < LocalDate.now()
         header.toggleDayBooks.contentDescription = activity.getString(
             if (dayBooksExpanded) R.string.read_statistics_collapse_day_books
             else R.string.read_statistics_expand_day_books
