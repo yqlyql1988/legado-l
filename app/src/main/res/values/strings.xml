@@ -1901,6 +1901,10 @@
     <string name="read_record_no_chapter">No chapter data</string>
     <string name="read_record_no_author">Unknown author</string>
     <string name="read_record_legacy_authors">Legacy combined record: %1$s</string>
+    <string name="read_record_list_title">Book list</string>
+    <string name="read_record_list_count">Total %1$d books</string>
+    <string name="read_record_expand_books">Book list · expand</string>
+    <string name="read_record_collapse_books">Book list · collapse</string>
     <string name="read_record_empty">No reading records</string>
     <string name="backup_content_read_record_covers">Reading history cover snapshots</string>
     <string name="book_memo">Memo</string>

@@ -76,8 +76,14 @@
     <string name="read_statistics_next_month">下一月</string>
     <string name="read_statistics_less">少</string>
     <string name="read_statistics_more">多</string>
-    <string name="read_statistics_calendar_legend">底色越深，阅读时长越多；点击日期查看当天书籍</string>
+    <string name="read_statistics_month_day">%1$d月%2$d日</string>
     <string name="read_statistics_selected_day">%1$s · %2$s</string>
+    <string name="read_statistics_selected_metrics">%1$s · %2$s · %3$s · %4$s</string>
+    <string name="read_statistics_tap_hour">点击柱子查看时段明细</string>
+    <string name="read_statistics_expand_rank_books">书籍列表 · 展开</string>
+    <string name="read_statistics_collapse_rank_books">书籍列表 · 收起</string>
+    <string name="read_statistics_expand_day_books">当日书籍 · 展开</string>
+    <string name="read_statistics_collapse_day_books">当日书籍 · 收起</string>
     <string name="read_statistics_day_accessibility">%1$s，阅读%2$s</string>
     <string name="read_statistics_all_books">陪伴最久的书</string>
     <string name="read_statistics_year_books">年度阅读书籍</string>
