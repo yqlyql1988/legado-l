@@ -2,12 +2,7 @@ package io.legado.app.ui.about
 
 import android.content.Intent
 import android.content.Context
-import android.graphics.Color
 import android.os.Bundle
-import android.text.SpannableString
-import android.text.Spanned
-import android.text.style.ForegroundColorSpan
-import android.text.style.RelativeSizeSpan
 import android.view.Menu
 import android.view.MenuItem
 import android.view.ViewGroup
@@ -25,28 +20,28 @@ import io.legado.app.data.entities.ReadRecordShow
 import io.legado.app.data.entities.ReadRecordAuthors
 import io.legado.app.databinding.ActivityReadRecordBinding
 import io.legado.app.databinding.ItemReadRecordDisplayBinding
+import io.legado.app.databinding.ViewReadRecordListHeaderBinding
+import io.legado.app.databinding.ViewReadStatisticsHeaderBinding
 import io.legado.app.help.config.AppConfig
 import io.legado.app.help.config.LocalConfig
 import io.legado.app.help.book.ReadRecordCoverCache
+import io.legado.app.help.book.ReadStatisticsSnapshot
+import io.legado.app.help.book.ReadStatisticsSummary
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.primaryTextColor
-import io.legado.app.lib.theme.accentColor
-import io.legado.app.lib.theme.backgroundColor
 import io.legado.app.utils.applyNavigationBarPadding
 import io.legado.app.utils.applyTint
 import io.legado.app.utils.cnCompare
-import io.legado.app.utils.ColorUtils
 import io.legado.app.utils.getInt
 import io.legado.app.utils.putInt
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Locale
-import java.time.LocalDate
 
+/** 底层阅读时长的通用展示格式。 */
 internal fun formatDuring(mss: Long, useDays: Boolean = false, showSeconds: Boolean = true): String {
     val totalHours = mss / (1000 * 60 * 60)
     val days = if (useDays) totalHours / 24 else 0
@@ -63,26 +58,63 @@ internal fun formatDuring(mss: Long, useDays: Boolean = false, showSeconds: Bool
 class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
 
     private val adapter by lazy { RecordAdapter(this) }
-    private var dataJob: Job? = null
-    private var booksByIdentity: Map<Pair<String, String>, Book> = emptyMap()
     private var sortMode
         get() = LocalConfig.getInt("readRecordSort")
         set(value) {
             LocalConfig.putInt("readRecordSort", value)
         }
+    private var booksExpanded = false
+    private var records: List<ReadRecordShow> = emptyList()
+    private var lastSnapshot: ReadStatisticsSnapshot? = null
     private val searchView: SearchView by lazy {
         binding.titleBar.findViewById(R.id.search_view)
     }
 
     override val binding by viewBinding(ActivityReadRecordBinding::inflate)
 
+    private val statisticsHeader by lazy {
+        ViewReadStatisticsHeaderBinding.inflate(layoutInflater, binding.recyclerView, false)
+    }
+    private val listHeader by lazy {
+        ViewReadRecordListHeaderBinding.inflate(layoutInflater, binding.recyclerView, false)
+    }
+
+    private val panel: ReadStatisticsPanel by lazy {
+        ReadStatisticsPanel(
+            this, statisticsHeader, showRankSection = false,
+            object : ReadStatisticsPanel.Host {
+                override fun onStatisticsRendered(summary: ReadStatisticsSummary) {
+                    if (lastSnapshot !== panel.snapshot) {
+                        lastSnapshot = panel.snapshot
+                        updateRecordList()
+                    }
+                }
+
+                override fun onRankExpandedChanged(expanded: Boolean) = Unit
+
+                override fun scrollToTop() {
+                    binding.recyclerView.scrollToPosition(0)
+                }
+            },
+        )
+    }
+
+    private val booksByIdentity: Map<Pair<String, String>, Book>
+        get() = panel.bookshelf
+
     override fun onActivityCreated(savedInstanceState: Bundle?) {
-        initView()
+        initView(savedInstanceState)
     }
 
     override fun onResume() {
         super.onResume()
-        initData()
+        panel.reload()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        panel.saveState(outState)
+        outState.putBoolean("recordBooksExpanded", booksExpanded)
+        super.onSaveInstanceState(outState)
     }
 
     override fun onCompatCreateOptionsMenu(menu: Menu): Boolean {
@@ -95,7 +127,6 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
         menu.findItem(R.id.menu_simple_layout)?.isChecked = AppConfig.readRecordSimpleLayout
         menu.findItem(R.id.menu_use_days)?.isChecked = AppConfig.readRecordUseDays
         menu.findItem(R.id.menu_show_seconds)?.isChecked = AppConfig.readRecordShowSeconds
-        menu.findItem(R.id.menu_fixed_card)?.isChecked = AppConfig.readRecordFixedCard
         when (sortMode) {
             1 -> menu.findItem(R.id.menu_sort_read_long)?.isChecked = true
             2 -> menu.findItem(R.id.menu_sort_read_time)?.isChecked = true
@@ -109,19 +140,19 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
             R.id.menu_sort_name -> {
                 sortMode = 0
                 item.isChecked = true
-                initData()
+                updateRecordList()
             }
 
             R.id.menu_sort_read_long -> {
                 sortMode = 1
                 item.isChecked = true
-                initData()
+                updateRecordList()
             }
 
             R.id.menu_sort_read_time -> {
                 sortMode = 2
                 item.isChecked = true
-                initData()
+                updateRecordList()
             }
 
             R.id.menu_enable_record -> {
@@ -130,23 +161,22 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
 
             R.id.menu_simple_layout -> {
                 AppConfig.readRecordSimpleLayout = !AppConfig.readRecordSimpleLayout
-                if (AppConfig.readRecordFixedCard) initData() else recreate()
+                updateRecordList()
             }
 
             R.id.menu_use_days -> {
                 AppConfig.readRecordUseDays = !AppConfig.readRecordUseDays
-                initData()
+                panel.refresh()
+                updateRecordList()
             }
 
             R.id.menu_show_seconds -> {
                 AppConfig.readRecordShowSeconds = !AppConfig.readRecordShowSeconds
-                initData()
+                panel.refresh()
+                updateRecordList()
             }
 
-            R.id.menu_fixed_card -> {
-                AppConfig.readRecordFixedCard = !AppConfig.readRecordFixedCard
-                recreate()
-            }
+            R.id.menu_statistics -> startActivity(Intent(this, ReadStatisticsActivity::class.java))
 
             R.id.menu_manage_record -> startActivity(Intent(this, ReadRecordManageActivity::class.java)
                 .putExtra("query", searchView.query.toString()))
@@ -155,27 +185,20 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
         return super.onCompatOptionsItemSelected(item)
     }
 
-    private fun initView() {
-        val background = backgroundColor
-        binding.enhancedSummary.root.setCardBackgroundColor(
-            if (ColorUtils.isColorLight(background)) background
-            else ColorUtils.blendColors(background, Color.WHITE, 0.08f),
-        )
-        binding.compactSummary.setOnClickListener { openStatistics() }
-        binding.enhancedSummary.root.setOnClickListener { openStatistics() }
-        binding.tvStatistics.setTextColor(accentColor)
-        binding.enhancedSummary.tvStatistics.setTextColor(accentColor)
-        initSearchView()
-        binding.tvBookName.setText(R.string.all_read_time)
-        binding.tvRemove.setOnClickListener {
-            clearRecords()
+    private fun initView(savedInstanceState: Bundle?) {
+        savedInstanceState?.let {
+            booksExpanded = it.getBoolean("recordBooksExpanded", false)
+            panel.restoreState(it)
         }
-        if (!AppConfig.readRecordFixedCard && !AppConfig.readRecordSimpleLayout) {
-            (binding.enhancedSummary.root.parent as ViewGroup).removeView(binding.enhancedSummary.root)
-            adapter.addHeaderView { binding.enhancedSummary }
-        }
+        adapter.addHeaderView { statisticsHeader }
+        adapter.addHeaderView { listHeader }
         binding.recyclerView.adapter = adapter
         binding.recyclerView.applyNavigationBarPadding()
+        listHeader.toggleRecordBooks.setOnClickListener {
+            booksExpanded = !booksExpanded
+            updateRecordList()
+        }
+        initSearchView()
     }
 
     private fun initSearchView() {
@@ -189,84 +212,35 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
             }
 
             override fun onQueryTextChange(newText: String?): Boolean {
-                initData(newText)
+                updateRecordList()
                 return false
             }
         })
     }
 
-    private fun initData(searchKey: String? = searchView.query?.toString()) {
-        dataJob?.cancel()
-        dataJob = lifecycleScope.launch {
-            val (allRecords, readRecords, books, yearDuration) = withContext(IO) {
-                val bookshelf = appDb.bookDao.all.sortedBy { it.durChapterTime }
-                    .associateBy { it.name to it.author }
-                val all = appDb.readRecordDao.allShow
-                val filtered = if (searchKey.isNullOrBlank()) all
-                    else appDb.readRecordDao.search(searchKey)
-                val sorted = filtered.let { records ->
-                    when (sortMode) {
-                        1 -> records.sortedByDescending { it.readTime }
-                        2 -> records.sortedByDescending { it.lastRead }
-                        else -> records.sortedWith { o1, o2 ->
-                            o1.bookName.cnCompare(o2.bookName).takeIf { it != 0 }
-                                ?: o1.displayAuthor.cnCompare(o2.displayAuthor)
-                        }
-                    }
-                }
-                val prefix = "${LocalDate.now().year}-"
-                val yearTime = appDb.readRecordDao.dailyShow().filter { it.date.startsWith(prefix) }.sumOf { it.readTime }
-                RecordData(all, sorted, bookshelf, yearTime)
-            }
-            booksByIdentity = books
-            val simple = AppConfig.readRecordSimpleLayout
-            binding.compactSummary.isVisible = simple
-            binding.enhancedSummary.root.isVisible = !simple
-            binding.tvReadingTime.text = formatDuring(
-                allRecords.sumOf { it.readTime }, AppConfig.readRecordUseDays, AppConfig.readRecordShowSeconds,
-            )
-            binding.tvEmpty.isVisible = readRecords.isEmpty()
-            val yearLabel = getString(R.string.read_statistics_this_year, formatDuring(
-                yearDuration, AppConfig.readRecordUseDays, AppConfig.readRecordShowSeconds,
-            ))
-            binding.tvYearDuration.text = yearLabel
-            binding.enhancedSummary.tvYearDuration.text = yearLabel
-            bindSummary(allRecords)
-            adapter.setItems(readRecords)
+    private fun updateRecordList() {
+        val query = searchView.query?.toString()?.trim().orEmpty()
+        val filtered = panel.snapshot.records.filter {
+            query.isEmpty() || it.bookName.contains(query, true) ||
+                it.displayAuthor.contains(query, true)
         }
-    }
-
-    private fun bindSummary(records: List<ReadRecordShow>) {
-        val count = records.size.toString()
-        val label = getString(R.string.read_record_book_count, records.size)
-        binding.enhancedSummary.tvBookCount.text = SpannableString(label).apply {
-            val start = label.indexOf(count)
-            if (start >= 0) {
-                setSpan(ForegroundColorSpan(accentColor), start, start + count.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                setSpan(RelativeSizeSpan(1.4f), start, start + count.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        records = when (sortMode) {
+            1 -> filtered.sortedByDescending { it.readTime }
+            2 -> filtered.sortedByDescending { it.lastRead }
+            else -> filtered.sortedWith { o1, o2 ->
+                o1.bookName.cnCompare(o2.bookName).takeIf { it != 0 }
+                    ?: o1.displayAuthor.cnCompare(o2.displayAuthor)
             }
         }
-        binding.enhancedSummary.tvTotalDuration.text = getString(
-            R.string.read_record_total_duration,
-            formatDuring(records.sumOf { it.readTime }, AppConfig.readRecordUseDays, AppConfig.readRecordShowSeconds),
+        // 搜索时自动展开，避免结果藏在折叠的列表里
+        if (query.isNotEmpty()) booksExpanded = true
+        listHeader.tvListCount.text = getString(R.string.read_record_list_count, records.size)
+        listHeader.toggleRecordBooks.contentDescription = getString(
+            if (booksExpanded) R.string.read_record_collapse_books
+            else R.string.read_record_expand_books
         )
-        val top = records.sortedByDescending { it.readTime }.take(3)
-        with(binding.enhancedSummary) {
-            listOf(coverFirst, coverSecond, coverThird).forEachIndexed { index, image ->
-                val record = top.getOrNull(index)
-                image.isVisible = record != null
-                if (record != null && !AppConfig.readRecordSimpleLayout) loadCover(image, record)
-            }
-        }
-    }
-
-    private data class RecordData(
-        val all: List<ReadRecordShow>, val filtered: List<ReadRecordShow>,
-        val books: Map<Pair<String, String>, Book>, val yearDuration: Long,
-    )
-
-    private fun openStatistics() {
-        startActivity(Intent(this, ReadStatisticsActivity::class.java))
+        listHeader.tvListEmpty.isVisible = booksExpanded && records.isEmpty()
+        adapter.setItems(if (booksExpanded) records else emptyList())
     }
 
     private fun loadCover(image: ImageView, record: ReadRecordShow) {
@@ -281,7 +255,7 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
                         appDb.readRecordDao.clear()
                         ReadRecordCoverCache.prune()
                     }
-                    initData()
+                    panel.reload()
                 }
             }
             noButton()
@@ -365,7 +339,7 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
                             appDb.readRecordDao.deleteByBook(item.bookName, item.author)
                             ReadRecordCoverCache.prune()
                         }
-                        initData()
+                        panel.reload()
                     }
                 }
                 noButton()
@@ -388,7 +362,7 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
                                     appDb.readRecordDao.removeLegacyAuthor(item.bookName, item.author, removedAuthor)
                                     ReadRecordCoverCache.prune()
                                 }
-                                initData()
+                                panel.reload()
                             }
                         }
                         noButton()

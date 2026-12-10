@@ -80,12 +80,12 @@ class ReadStatisticsChartView @JvmOverloads constructor(
         }
         val slot = (right - inset) / bars.size
         val barWidth = min(32f * density, slot * .56f)
-        val peak = bars.maxOf { it.duration }
         val stride = max(1, ceil(textSize * 2.5f / slot).toInt())
         bars.forEachIndexed { index, bar ->
             val center = inset + slot * (index + .5f)
             val barHeight = ((bar.duration / divisor / ceiling) * (bottom - top)).toFloat()
-            paint.color = if (if (onBarSelected != null) index == selectedIndex else bar.duration == peak && peak > 0) context.accentColor
+            // 默认不选中任何柱子；点击后才用强调色标出所选时段或期间
+            paint.color = if (index == selectedIndex && selectedIndex >= 0) context.accentColor
                 else ColorUtils.blendColors(context.backgroundColor, context.accentColor, .38f)
             if (bar.duration > 0) {
                 rect.set(center - barWidth / 2, bottom - barHeight, center + barWidth / 2, bottom)

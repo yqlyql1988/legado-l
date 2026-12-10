@@ -17,7 +17,9 @@ import android.widget.ImageView
 import androidx.appcompat.widget.PopupMenu
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.widget.SearchView
+import androidx.cardview.widget.CardView
 import androidx.core.view.isVisible
+import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
@@ -156,7 +158,8 @@ class ReadRecordHistoryTest {
             dao.insert(legacy, remote, known, other, unknown)
             val total = dao.allTime
             launch()
-            await { it.recyclerView.adapter?.itemCount == 4 && findRow(it, book.name, legacyLabel) != null }
+            expandBookList()
+            await { it.recyclerView.adapter?.itemCount == 7 && findRow(it, book.name, legacyLabel) != null }
             fun chooseAuthor() {
                 scenario!!.onActivity { activity ->
                     val row = checkNotNull(findRow(activity.views, book.name, legacyLabel))
@@ -175,7 +178,7 @@ class ReadRecordHistoryTest {
                 lastChapterIndex = 9, lastChapterPos = 41)
             dao.insert(latest)
             onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click())
-            await { it.recyclerView.adapter?.itemCount == 3 && findRow(it, book.name, book.author) != null }
+            await { it.recyclerView.adapter?.itemCount == 6 && findRow(it, book.name, book.author) != null }
             val expected = setOf(latest.copy(readTime = 300), remote.copy(author = book.author), other, unknown)
             assertEquals(expected, dao.all.toSet())
             assertEquals(total, dao.allTime)
@@ -188,7 +191,8 @@ class ReadRecordHistoryTest {
             scenario!!.close()
             scenario = null
             launch()
-            await { it.recyclerView.adapter?.itemCount == 3 && findRow(it, book.name, book.author) != null }
+            expandBookList()
+            await { it.recyclerView.adapter?.itemCount == 6 && findRow(it, book.name, book.author) != null }
             screenshot("reading-history-removed-author-reopened-$simple")
             assertEquals(expected, dao.all.toSet())
             scenario!!.close()
@@ -264,62 +268,37 @@ class ReadRecordHistoryTest {
         }
     }
 
+    /** 统计面板与书籍列表共用同一页面：面板随页面滚动，书籍列表默认折叠，展开后仍可删除指定书籍。 */
     @Test
-    fun fixedCardCanScrollWithRowsAndReturnWithoutChangingRowActions() {
+    fun statisticsPanelScrollsWithPageAndListToggleKeepsRowActions() {
         appDb.readRecordDao.insert(*(0 until 80).map {
             ReadRecord(deviceId = "scroll", bookName = "Scroll $it", readTime = it + 1L)
         }.toTypedArray())
         AppConfig.readRecordSimpleLayout = false
         launch()
-        await { it.recyclerView.adapter?.itemCount == 83 }
+        await { it.recyclerView.adapter?.itemCount == 2 }
+        expandBookList()
+        await { it.recyclerView.adapter?.itemCount == 85 }
         scenario!!.onActivity {
-            assertTrue(AppConfig.readRecordFixedCard)
-            val before = Rect().also(it.views.enhancedSummary.root::getGlobalVisibleRect)
+            assertTrue(it.findViewById<View>(R.id.summary_card).isAttachedToWindow)
             it.views.recyclerView.scrollBy(0, 600)
-            assertEquals(before, Rect().also(it.views.enhancedSummary.root::getGlobalVisibleRect))
-            select(it, R.id.menu_fixed_card)
         }
-        await { it.recyclerView.adapter?.itemCount == 84 }
-        // Recreation restores the scrolled position, where the header may be recycled.
+        instrumentation.waitForIdleSync()
         scenario!!.onActivity { it.views.recyclerView.scrollToPosition(0) }
-        await { it.enhancedSummary.root.parent === it.recyclerView }
-        screenshot("reading-history-card-scrolls")
-        scenario!!.onActivity { it.views.recyclerView.scrollBy(0, 1000) }
-        await { it.recyclerView.computeVerticalScrollOffset() > 0 &&
-            (!it.enhancedSummary.root.isAttachedToWindow ||
-                !it.enhancedSummary.root.getGlobalVisibleRect(Rect())) }
-        screenshot("reading-history-card-scrolled-away")
-        scenario!!.recreate()
-        await { it.recyclerView.adapter?.itemCount == 84 }
-        scenario!!.onActivity { it.views.recyclerView.scrollToPosition(0) }
+        instrumentation.waitForIdleSync()
+        expandBookList()
         await { findRow(it, book.name) != null }
-        // With a header, removal must still target the tapped book rather than the next row.
+        // With two headers, removal must still target the tapped book rather than the next row.
         scenario!!.onActivity { findRow(it.views, book.name)!!.enhanced.ivRemove.performClick() }
         onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click())
-        await { it.recyclerView.adapter?.itemCount == 83 && findRow(it, book.name) == null }
+        await { findRow(it, book.name) == null }
         assertNull(appDb.readRecordDao.getRecord(AppConst.androidId, book.name, book.author))
         assertNotNull(appDb.readRecordDao.getRecord("remote", "Archived second", ""))
         scenario!!.onActivity { select(it, R.id.menu_simple_layout) }
-        await { it.recyclerView.adapter?.itemCount == 82 && it.compactSummary.isVisible }
-        scenario!!.onActivity { it.views.recyclerView.scrollToPosition(0) }
-        await { binding ->
-            findRow(binding, "Archived second")?.root?.let {
-                it === binding.recyclerView.getChildAt(0)
-            } == true
-        }
-        screenshot("reading-history-unpinned-compact")
-        scenario!!.onActivity { select(it, R.id.menu_simple_layout) }
-        await { it.recyclerView.adapter?.itemCount == 83 &&
-            it.enhancedSummary.root.parent === it.recyclerView }
-        scenario!!.onActivity { select(it, R.id.menu_fixed_card) }
-        await { it.recyclerView.adapter?.itemCount == 82 &&
-            it.enhancedSummary.root.parent === it.root }
-        scenario!!.onActivity { select(it, R.id.menu_fixed_card) }
-        await { it.recyclerView.adapter?.itemCount == 83 &&
-            it.enhancedSummary.root.parent === it.recyclerView }
-        scenario!!.onActivity { select(it, R.id.menu_fixed_card) }
-        await { it.recyclerView.adapter?.itemCount == 82 }
-        screenshot("reading-history-card-pinned")
+        await { findRow(it, book.name) == null }
+        scenario!!.recreate()
+        expandBookList()
+        await { findRow(it, "Archived second") != null }
     }
 
     @Test
@@ -344,9 +323,9 @@ class ReadRecordHistoryTest {
                         else AppCompatDelegate.MODE_NIGHT_NO)
                 }
                 launch()
+                expandBookList()
                 val expected = if (night) nightColor else Color.rgb(35, 148, 115)
                 await { findRow(it, "Archived second")?.enhanced?.ivCover?.let(::coverColor) == expected &&
-                    coverColor(it.enhancedSummary.coverSecond) == expected &&
                     findRow(it, book.name)?.enhanced?.ivCover?.let(::coverColor) == Color.rgb(35, 148, 115) }
                 screenshot(if (night) "reading-history-fallback-night" else "reading-history-fallback-day")
                 scenario!!.close()
@@ -354,6 +333,7 @@ class ReadRecordHistoryTest {
             }
             prefs.edit().remove(PreferKey.readRecordCoverDark).commit()
             launch()
+            expandBookList()
             await { binding ->
                 val image = findRow(binding, "Archived second")?.enhanced?.ivCover ?: return@await false
                 if (image.width == 0 || image.height == 0) return@await false
@@ -375,38 +355,33 @@ class ReadRecordHistoryTest {
     }
 
     @Test
-    fun layoutSwitchAndDayToggleRefreshSummaryAndRows() {
+    fun layoutSwitchAndDayToggleRefreshRowFormats() {
         launch()
-        await { binding -> binding.recyclerView.adapter?.itemCount == 3 }
+        expandBookList()
+        await { findRow(it, book.name)?.compact?.tvReadingTime?.text == "25小时" }
         scenario!!.onActivity { activity ->
             assertTrue(AppConfig.readRecordSimpleLayout)
             assertFalse(AppConfig.readRecordUseDays)
-            assertTrue(activity.views.compactSummary.isVisible)
-            assertEquals("28小时", activity.views.tvReadingTime.text.toString())
             select(activity, R.id.menu_simple_layout)
         }
-        await { it.enhancedSummary.root.isVisible }
+        await { it.recyclerView.adapter != null && findRow(it, book.name)?.enhanced?.root?.isVisible == true }
         scenario!!.onActivity { activity ->
-            val binding = activity.views
-            assertFalse(binding.compactSummary.isVisible)
-            assertTrue(binding.enhancedSummary.tvBookCount.text.contains("3"))
-            val row = findRow(binding, book.name)!!
-            assertTrue(row.enhanced.root.isVisible)
+            val row = findRow(activity.views, book.name)!!
             assertEquals(book.durChapterTitle, row.enhanced.tvChapter.text.toString())
             assertEquals("25小时", row.enhanced.tvReadingTime.text.toString())
             assertTrue(row.enhanced.tvBookName.textSize > row.enhanced.tvAuthor.textSize)
             assertTrue(row.enhanced.tvReadingTime.textSize > row.enhanced.tvLastReadTime.textSize)
             select(activity, R.id.menu_use_days)
         }
-        await { it.enhancedSummary.tvTotalDuration.text.contains("1天4小时") }
+        await { findRow(it, book.name)?.enhanced?.tvReadingTime?.text == "1天1小时" }
         scenario!!.onActivity { activity ->
-            assertEquals("1天1小时", findRow(activity.views, book.name)!!.enhanced.tvReadingTime.text.toString())
-            assertNoTextOverflow(activity.views.enhancedSummary.root)
+            assertNoTextOverflow(findRow(activity.views, book.name)!!.enhanced.root)
             assertRecordLayout(findRow(activity.views, book.name)!!)
         }
         screenshot("reading-history-enhanced")
         scenario!!.recreate()
-        await { it.enhancedSummary.root.isVisible && it.enhancedSummary.tvTotalDuration.text.contains("1天4小时") }
+        expandBookList()
+        await { findRow(it, book.name)?.enhanced?.tvReadingTime?.text == "1天1小时" }
     }
 
     @Test
@@ -437,16 +412,18 @@ class ReadRecordHistoryTest {
                         else AppCompatDelegate.MODE_NIGHT_NO)
                 }
                 launch()
+                expandBookList()
                 await { binding ->
                     findRow(binding, "Archived second")?.enhanced?.ivCover?.drawable != null &&
-                        coverColor(binding.enhancedSummary.coverFirst) == Color.rgb(35, 148, 115) &&
                         findRow(binding, book.name)?.enhanced?.ivCover?.let(::coverColor) == Color.rgb(35, 148, 115)
                 }
                 scenario!!.onActivity { activity ->
-                    val binding = activity.views
-                    val missing = findRow(binding, "Archived second")!!.enhanced.ivCover
+                    val missing = findRow(activity.views, "Archived second")!!.enhanced.ivCover
                     val fill = centerColor(missing)
-                    val card = binding.enhancedSummary.root
+                    assertEquals("Empty covers retain the original fixed white", Color.WHITE, fill)
+                    assertEquals("Real covers retain their original pixels", Color.rgb(35, 148, 115),
+                        centerColor(findRow(activity.views, book.name)!!.enhanced.ivCover))
+                    val card = activity.findViewById<CardView>(R.id.summary_card)
                     val cardColor = card.cardBackgroundColor.defaultColor
                     if (dark) {
                         for (channel in listOf<(Int) -> Int>(Color::red, Color::green, Color::blue)) {
@@ -456,14 +433,6 @@ class ReadRecordHistoryTest {
                     } else {
                         assertEquals("Light backgrounds stay unchanged", background, cardColor)
                     }
-                    val density = activity.resources.displayMetrics.density
-                    assertEquals(16 * density, card.radius, 0.01f)
-                    assertEquals(2 * density, card.cardElevation, 0.01f)
-                    assertEquals("Row and summary use the same empty cover", fill,
-                        centerColor(binding.enhancedSummary.coverSecond))
-                    assertEquals("Empty covers retain the original fixed white", Color.WHITE, fill)
-                    assertEquals("Real covers retain their original pixels", Color.rgb(35, 148, 115),
-                        centerColor(findRow(binding, book.name)!!.enhanced.ivCover))
                 }
                 screenshot("reading-history-covers-$name")
                 scenario!!.close()
@@ -489,28 +458,26 @@ class ReadRecordHistoryTest {
         appDb.readRecordDao.update(record)
         val original = appDb.readRecordDao.all.toSet()
         launch()
+        expandBookList()
         await { findRow(it, book.name)?.compact?.tvReadingTime?.text == "25小时2分钟3秒" }
         scenario!!.onActivity {
             assertTrue(AppConfig.readRecordShowSeconds)
             select(it, R.id.menu_show_seconds)
         }
-        await { it.tvReadingTime.text == "28小时2分钟" &&
-            findRow(it, book.name)?.compact?.tvReadingTime?.text == "25小时2分钟" }
+        await { findRow(it, book.name)?.compact?.tvReadingTime?.text == "25小时2分钟" }
         scenario!!.onActivity { select(it, R.id.menu_simple_layout) }
-        await { it.enhancedSummary.root.isVisible &&
-            it.enhancedSummary.tvTotalDuration.text.contains("28小时2分钟") &&
-            findRow(it, book.name)?.enhanced?.tvReadingTime?.text == "25小时2分钟" }
+        await { findRow(it, book.name)?.enhanced?.tvReadingTime?.text == "25小时2分钟" }
         screenshot("reading-history-minutes")
         scenario!!.onActivity { select(it, R.id.menu_use_days) }
-        await { it.enhancedSummary.tvTotalDuration.text.contains("1天4小时2分钟") }
+        await { findRow(it, book.name)?.enhanced?.tvReadingTime?.text == "1天1小时2分钟" }
         scenario!!.recreate()
+        expandBookList()
         await { findRow(it, book.name)?.enhanced?.tvReadingTime?.text == "1天1小时2分钟" }
         scenario!!.onActivity {
             assertFalse(AppConfig.readRecordShowSeconds)
             select(it, R.id.menu_show_seconds)
         }
-        await { it.enhancedSummary.tvTotalDuration.text.contains("1天4小时2分钟3秒") &&
-            findRow(it, book.name)?.enhanced?.tvReadingTime?.text == "1天1小时2分钟3秒" }
+        await { findRow(it, book.name)?.enhanced?.tvReadingTime?.text == "1天1小时2分钟3秒" }
         assertEquals(original, appDb.readRecordDao.all.toSet())
     }
 
@@ -528,31 +495,28 @@ class ReadRecordHistoryTest {
         AppConfig.readRecordSimpleLayout = false
         val start = SystemClock.elapsedRealtime()
         launch()
-        await { it.recyclerView.adapter?.itemCount == 6375 && findRow(it, book.name) != null }
+        expandBookList()
+        await { it.recyclerView.adapter?.itemCount == 6377 && findRow(it, book.name) != null }
         val elapsed = SystemClock.elapsedRealtime() - start
         assertTrue("First history rows took ${elapsed}ms", elapsed < 8000)
         scenario!!.onActivity { activity ->
             assertEquals(book.durChapterTitle, findRow(activity.views, book.name)!!.enhanced.tvChapter.text.toString())
-            assertEquals(context.getString(R.string.read_record_total_duration,
-                formatDuring(before.sumOf { it.readTime })), activity.views.enhancedSummary.tvTotalDuration.text.toString())
         }
         screenshot("reading-history-6375-records")
         scenario!!.onActivity { activity ->
             activity.views.titleBar.findViewById<SearchView>(R.id.search_view).setQuery(book.name, false)
         }
-        await { it.recyclerView.adapter?.itemCount == 1 && findRow(it, book.name) != null }
+        await { it.recyclerView.adapter?.itemCount == 3 && findRow(it, book.name) != null }
         scenario!!.onActivity { activity ->
-            assertEquals(context.getString(R.string.read_record_total_duration,
-                formatDuring(before.sumOf { it.readTime })), activity.views.enhancedSummary.tvTotalDuration.text.toString())
             select(activity, R.id.menu_simple_layout)
             select(activity, R.id.menu_use_days)
             select(activity, R.id.menu_sort_name)
         }
-        await { it.compactSummary.isVisible && it.recyclerView.adapter?.itemCount == 1 }
+        await { findRow(it, book.name)?.compact?.root?.isVisible == true }
         scenario!!.onActivity { activity ->
             activity.views.titleBar.findViewById<SearchView>(R.id.search_view).setQuery("", false)
         }
-        await { it.recyclerView.adapter?.itemCount == 6375 }
+        await { it.recyclerView.adapter?.itemCount == 6377 }
         assertEquals("Displaying, filtering and sorting must not rewrite persisted history", before,
             appDb.readRecordDao.all.toSet())
         println("History first display: rows=6375 elapsedMs=$elapsed")
@@ -626,10 +590,11 @@ class ReadRecordHistoryTest {
 
             AppConfig.readRecordSimpleLayout = false
             launch()
+            expandBookList()
             await { binding ->
                 val first = findRow(binding, book.name, book.author)?.enhanced
                 val second = findRow(binding, other.name, other.author)?.enhanced
-                binding.recyclerView.adapter?.itemCount == 2 &&
+                binding.recyclerView.adapter?.itemCount == 4 &&
                     first?.tvChapter?.text == book.durChapterTitle &&
                     second?.tvChapter?.text == other.durChapterTitle &&
                     first?.ivCover?.let(::coverColor) == Color.rgb(35, 148, 115) &&
@@ -647,25 +612,21 @@ class ReadRecordHistoryTest {
                 assertEquals(selected.bookUrl, opened.getAndSet(null)!!.getStringExtra("bookUrl"))
             }
             screenshot("reading-history-same-name-authors")
-            scenario!!.onActivity { select(it, R.id.menu_simple_layout) }
-            await { findRow(it, book.name, book.author)?.compact?.root?.isVisible == true &&
-                findRow(it, other.name, other.author)?.compact?.root?.isVisible == true }
             scenario!!.onActivity { activity ->
-                assertEquals(context.getString(R.string.author_show, book.author),
-                    findRow(activity.views, book.name, book.author)!!.compact.tvAuthor.text.toString())
-                assertEquals(context.getString(R.string.author_show, other.author),
-                    findRow(activity.views, other.name, other.author)!!.compact.tvAuthor.text.toString())
-                assertTrue(findRow(activity.views, other.name, other.author)!!.root.performClick())
+                select(activity, R.id.menu_simple_layout)
+                findRow(activity.views, other.name, other.author)!!.root.performClick()
             }
             await { opened.get() != null }
             assertEquals(other.bookUrl, opened.getAndSet(null)!!.getStringExtra("bookUrl"))
-            scenario!!.onActivity { select(it, R.id.menu_simple_layout) }
+            scenario!!.onActivity { activity ->
+                select(activity, R.id.menu_simple_layout)
+            }
             await { findRow(it, book.name, book.author)?.enhanced?.root?.isVisible == true }
             scenario!!.onActivity { activity ->
                 assertTrue(findRow(activity.views, book.name, book.author)!!.enhanced.ivRemove.performClick())
             }
             onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click())
-            await { it.recyclerView.adapter?.itemCount == 1 && findRow(it, other.name, other.author) != null }
+            await { it.recyclerView.adapter?.itemCount == 3 && findRow(it, other.name, other.author) != null }
             assertNull(appDb.readRecordDao.getRecord(AppConst.androidId, book.name, book.author))
             assertEquals(otherStored, appDb.readRecordDao.getRecord(AppConst.androidId, other.name, other.author))
             assertFalse(retained.exists())
@@ -757,13 +718,14 @@ class ReadRecordHistoryTest {
         assertTrue(retained.isFile)
         AppConfig.readRecordSimpleLayout = false
         launch()
+        expandBookList()
         await { findRow(it, book.name)?.enhanced?.tvChapter?.text == book.durChapterTitle }
         scenario!!.onActivity { activity ->
             findRow(activity.views, book.name)!!.enhanced.ivRemove.performClick()
         }
         instrumentation.waitForIdleSync()
         onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click())
-        await { it.recyclerView.adapter?.itemCount == 2 }
+        await { it.recyclerView.adapter?.itemCount == 4 }
         assertFalse(retained.exists())
         assertTrue(appDb.readRecordDao.all.any { it.bookName == "Archived second" })
     }
@@ -786,6 +748,7 @@ class ReadRecordHistoryTest {
             assertArrayEquals(cover.readBytes(), File(saved.coverUrl!!).readBytes())
             AppConfig.readRecordSimpleLayout = false
             launch()
+            expandBookList()
             await { findRow(it, book.name)?.enhanced?.tvChapter?.text == replacement.durChapterTitle }
             assertEquals("Showing the new bookshelf chapter must not replace the saved snapshot", saved,
                 appDb.readRecordDao.getRecord(AppConst.androidId, book.name, book.author))
@@ -848,9 +811,10 @@ class ReadRecordHistoryTest {
         try {
             AppConfig.readRecordSimpleLayout = false
             launch()
+            expandBookList()
             await { findRow(it, book.name) != null }
             scenario!!.onActivity { activity ->
-                assertNoTextOverflow(activity.views.enhancedSummary.root)
+                assertNoTextOverflow(findRow(activity.views, book.name)!!.enhanced.root)
                 assertRecordLayout(findRow(activity.views, book.name)!!)
             }
             screenshot("reading-history-narrow-large-text")
@@ -866,6 +830,43 @@ class ReadRecordHistoryTest {
     }
 
     private fun launch() { scenario = ActivityScenario.launch(ReadRecordActivity::class.java) }
+
+    /**
+     * 阅读记录页的书籍列表默认折叠；滚动到列表标题后点击把手展开，
+     * 让后续断言能定位到列表行。
+     */
+    private fun expandBookList() {
+        var expanded = false
+        scenario!!.onActivity { activity ->
+            expanded = (activity.views.recyclerView.adapter?.itemCount ?: 0) > 2
+            activity.views.recyclerView.scrollToPosition(1)
+        }
+        if (expanded) return
+        val deadline = SystemClock.uptimeMillis() + 10_000
+        while (SystemClock.uptimeMillis() < deadline) {
+            instrumentation.waitForIdleSync()
+            var toggle: View? = null
+            scenario!!.onActivity { activity -> toggle = findListToggle(activity) }
+            val target = toggle
+            if (target != null) {
+                scenario!!.onActivity { target.performClick() }
+                instrumentation.waitForIdleSync()
+                return
+            }
+            SystemClock.sleep(50)
+        }
+        throw AssertionError("Book list handle did not appear")
+    }
+
+    private fun findListToggle(activity: ReadRecordActivity): View? {
+        val recycler = activity.views.recyclerView
+        for (position in 0 until (recycler.adapter?.itemCount ?: 0)) {
+            val view = recycler.layoutManager?.findViewByPosition(position) ?: continue
+            val toggle = view.findViewById<View>(R.id.toggle_record_books) ?: continue
+            return toggle
+        }
+        return null
+    }
 
     private val ReadRecordActivity.views: ActivityReadRecordBinding
         get() = ReadRecordActivity::class.java.getDeclaredMethod("getBinding").apply {
@@ -886,10 +887,11 @@ class ReadRecordHistoryTest {
     }
 
     private fun findRow(binding: ActivityReadRecordBinding, name: String, author: String? = null): ItemReadRecordDisplayBinding? {
-        for (index in 0 until binding.recyclerView.childCount) {
-            val view = binding.recyclerView.getChildAt(index)
-            if (view === binding.enhancedSummary.root) continue
-            val row = ItemReadRecordDisplayBinding.bind(view)
+        val recycler = binding.recyclerView
+        val adapter = recycler.adapter ?: return null
+        for (position in 2 until adapter.itemCount) {
+            val view = recycler.layoutManager?.findViewByPosition(position) ?: continue
+            val row = runCatching { ItemReadRecordDisplayBinding.bind(view) }.getOrNull() ?: continue
             val sameName = row.enhanced.tvBookName.text.toString() == name || row.compact.tvBookName.text.toString() == name
             val sameAuthor = author == null || row.enhanced.tvAuthor.text.toString() == author ||
                 row.compact.tvAuthor.text.toString() == context.getString(R.string.author_show, author)

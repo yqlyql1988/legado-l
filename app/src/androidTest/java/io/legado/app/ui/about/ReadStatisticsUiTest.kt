@@ -7,6 +7,7 @@ import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.widget.SearchView
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -20,7 +21,6 @@ import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.ReadRecord
 import io.legado.app.data.entities.ReadRecordDaily
 import io.legado.app.help.book.BookHelp
-import io.legado.app.help.book.ReadStatisticsPeriod
 import io.legado.app.help.config.AppConfig
 import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.ui.book.search.SearchActivity
@@ -42,7 +42,6 @@ class ReadStatisticsUiTest {
     private val removedName = "移出书架 $id"
     private val today = LocalDate.now()
     private val originalSimple = AppConfig.readRecordSimpleLayout
-    private val originalFixed = AppConfig.readRecordFixedCard
     private val originalQualifiedOnly = AppConfig.readStatisticsQualifiedOnly
     private val minimumKeys = listOf("readStatisticsDayMinimum", "readStatisticsMonthMinimum",
         "readStatisticsYearMinimum", "readStatisticsAllMinimum")
@@ -67,15 +66,14 @@ class ReadStatisticsUiTest {
             ReadRecord("statistics-ui", removedName, "另一作者", 1_800_000, System.currentTimeMillis()),
         )
         appDb.readRecordDao.insertDaily(
-            ReadRecordDaily("statistics-ui", name, book.author, today.toString(), 600_000),
-            ReadRecordDaily("statistics-ui", removedName, "另一作者", today.toString(), 300_000),
+            ReadRecordDaily("statistics-ui", name, book.author, today.toString(), 600_000, 0, 0, 12_000),
+            ReadRecordDaily("statistics-ui", removedName, "另一作者", today.toString(), 300_000, 0, 0, 6_000),
         )
     }
 
     @After fun after() {
         AppConfig.readStatisticsQualifiedOnly = originalQualifiedOnly
         AppConfig.readRecordSimpleLayout = originalSimple
-        AppConfig.readRecordFixedCard = originalFixed
         context.defaultSharedPreferences.edit().apply {
             originalMinimums.forEach { (key, value) -> putLong(key, value) }
         }.commit()
@@ -86,63 +84,81 @@ class ReadStatisticsUiTest {
         appDb.bookSourceDao.delete(source)
     }
 
-    @Test fun bothRecordLayoutsKeepTopSearchAndOpenStatistics() {
-        for ((simple, fixed) in listOf(true to true, false to true, false to false)) {
-            AppConfig.readRecordSimpleLayout = simple
-            AppConfig.readRecordFixedCard = fixed
-            val monitor = instrumentation.addMonitor(ReadStatisticsActivity::class.java.name, null, false)
-            try {
-                ActivityScenario.launch<ReadRecordActivity>(Intent(context, ReadRecordActivity::class.java)).use { scenario ->
-                    await(scenario) { it.findViewById<TextView>(R.id.tv_year_duration)?.text?.contains("今年已记录") == true }
-                    scenario.onActivity { activity ->
-                        val search = activity.findViewById<SearchView>(R.id.search_view)
-                        assertNotNull(search)
-                        assertSame(search, activity.findViewById<View>(R.id.title_bar).findViewById(R.id.search_view))
-                        search.isIconified = false
-                        search.setQuery(id, false)
-                    }
-                    await(scenario) {
-                        it.findViewById<RecyclerView>(R.id.recycler_view).adapter?.itemCount ==
-                            if (!simple && !fixed) 3 else 2
-                    }
-                    scenario.onActivity { activity ->
-                        val entry = if (simple) activity.findViewById<View>(R.id.compact_summary)
-                            else activity.findViewById(R.id.enhanced_summary)
-                        assertTrue(entry.isClickable)
-                        entry.performClick()
-                    }
-                    val stats = monitor.waitForActivityWithTimeout(5000)
-                    assertNotNull("Statistics entry must open its own activity", stats)
-                    instrumentation.runOnMainSync { stats.finish() }
-                }
-            } finally { instrumentation.removeMonitor(monitor) }
+    /** 阅读记录页保留顶部搜索，书籍列表默认折叠，搜索时自动展开。 */
+    @Test fun recordListStartsCollapsedAndSearchExpandsIt() {
+        ActivityScenario.launch<ReadRecordActivity>(Intent(context, ReadRecordActivity::class.java)).use { scenario ->
+            await(scenario) { it.findViewById<RecyclerView>(R.id.recycler_view).adapter?.itemCount == 2 }
+            scenario.onActivity { activity ->
+                val search = activity.findViewById<SearchView>(R.id.search_view)
+                assertNotNull(search)
+                search.isIconified = false
+                search.setQuery(id, false)
+            }
+            await(scenario) {
+                it.findViewById<RecyclerView>(R.id.recycler_view).adapter?.itemCount == 4
+            }
+            scenario.onActivity { activity ->
+                val listHeader = activity.findViewById<View>(R.id.toggle_record_books)
+                assertNotNull("列表把手必须存在", listHeader)
+                assertTrue(activity.findViewById<TextView>(R.id.tv_list_count).text.contains("2"))
+                listHeader.performClick()
+                assertEquals(4, activity.findViewById<RecyclerView>(R.id.recycler_view).adapter?.itemCount)
+                assertFalse(activity.findViewById<View>(R.id.tv_list_empty).isVisible)
+            }
         }
     }
 
-    @Test fun tabsCalendarAndBothBookRoutesWork() {
+    /** 统计页默认不选中任何日期或时段，点击后才显示时长、字数和速度。 */
+    @Test fun statisticsSelectionDefaultsAndDetails() {
         ActivityScenario.launch<ReadStatisticsActivity>(Intent(context, ReadStatisticsActivity::class.java)).use { scenario ->
             await(scenario) { it.findViewById<TextView>(R.id.tv_duration)?.text?.isNotEmpty() == true }
             scenario.onActivity { activity ->
                 assertTrue(activity.findViewById<View>(R.id.tab_day).isSelected)
-                assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.hour_details).visibility)
+                val selectedHour = activity.findViewById<TextView>(R.id.tv_selected_hour)
+                assertTrue("未选中时提示点击柱子", selectedHour.text.contains("点击柱子"))
+                assertFalse(activity.findViewById<View>(R.id.previous_hour).isVisible)
+                assertFalse(activity.findViewById<View>(R.id.toggle_hour_books).isVisible)
+                val chart = activity.findViewById<ReadStatisticsChartView>(R.id.chart)
+                assertTrue(chart.bars.isNotEmpty())
+                chart.selectedIndex = 0
+                chart.performClick()
+                assertTrue(activity.findViewById<View>(R.id.previous_hour).isVisible)
+                assertTrue(activity.findViewById<View>(R.id.toggle_hour_books).isVisible)
+                assertFalse(activity.findViewById<View>(R.id.hour_books).isVisible)
+                activity.findViewById<View>(R.id.toggle_hour_books).performClick()
+                assertTrue(activity.findViewById<View>(R.id.hour_books).isVisible)
+            }
+            scenario.onActivity { activity ->
                 activity.findViewById<View>(R.id.tab_all).performClick()
-                assertTrue(activity.findViewById<TextView>(R.id.tv_history).visibility == View.VISIBLE)
+                assertEquals(View.VISIBLE, activity.findViewById<TextView>(R.id.tv_history).visibility)
+                // 排行列表默认折叠，只保留统计面板这一个 header
+                assertEquals(1, activity.findViewById<RecyclerView>(R.id.recycler_view).adapter?.itemCount)
+                activity.findViewById<View>(R.id.toggle_rank).performClick()
+                assertTrue((activity.findViewById<RecyclerView>(R.id.recycler_view).adapter?.itemCount ?: 0) > 1)
+                activity.findViewById<View>(R.id.toggle_rank).performClick()
+                assertEquals(1, activity.findViewById<RecyclerView>(R.id.recycler_view).adapter?.itemCount)
                 activity.findViewById<View>(R.id.tab_year).performClick()
                 assertTrue(activity.findViewById<TextView>(R.id.tv_period).text.contains(today.year.toString()))
                 activity.findViewById<View>(R.id.tab_month).performClick()
-                activity.findViewById<View>(R.id.graph_trend).performClick()
+            }
+            scenario.onActivity { activity ->
                 val grid = activity.findViewById<GridLayout>(R.id.calendar_grid)
                 val day = (0 until grid.childCount).map { grid.getChildAt(it) }.first {
                     it.contentDescription?.startsWith(today.toString()) == true
                 }
                 assertFalse(day.isSelected)
+                assertTrue(activity.findViewById<TextView>(R.id.tv_calendar_peak).text.startsWith("阅读最多"))
                 day.performClick()
-                assertTrue(activity.findViewById<TextView>(R.id.tv_selected_day).text.startsWith(today.toString()))
+                assertTrue(activity.findViewById<TextView>(R.id.tv_selected_day).text.startsWith("${today.monthValue}月"))
+                assertTrue(activity.findViewById<TextView>(R.id.tv_selected_day).text.contains("字"))
+                assertFalse(activity.findViewById<View>(R.id.day_books).isVisible)
+                activity.findViewById<View>(R.id.toggle_day_books).performClick()
+                assertTrue(activity.findViewById<View>(R.id.day_books).isVisible)
                 assertTrue(activity.findViewById<LinearLayout>(R.id.day_books).childCount >= 2)
             }
             scenario.recreate()
             await(scenario) {
-                it.findViewById<TextView>(R.id.tv_selected_day)?.text?.startsWith(today.toString()) == true
+                it.findViewById<TextView>(R.id.tv_selected_day)?.text?.startsWith("${today.monthValue}月") == true
             }
             val monitor = instrumentation.addMonitor(ReadBookActivity::class.java.name, null, false)
             try {
@@ -154,6 +170,11 @@ class ReadStatisticsUiTest {
             instrumentation.waitForIdleSync()
             val searchMonitor = instrumentation.addMonitor(SearchActivity::class.java.name, null, false)
             try {
+                scenario.onActivity { activity ->
+                    if (!activity.findViewById<View>(R.id.day_books).isVisible) {
+                        activity.findViewById<View>(R.id.toggle_day_books).performClick()
+                    }
+                }
                 await(scenario) { (it.findViewById<LinearLayout>(R.id.day_books)?.childCount ?: 0) >= 2 }
                 scenario.onActivity { activity -> clickDailyBook(activity, removedName) }
                 val search = searchMonitor.waitForActivityWithTimeout(5000)
