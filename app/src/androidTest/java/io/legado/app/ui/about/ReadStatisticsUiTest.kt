@@ -98,10 +98,7 @@ class ReadStatisticsUiTest {
                 it.findViewById<RecyclerView>(R.id.recycler_view).adapter?.itemCount == 4
             }
             scenario.onActivity { activity ->
-                val listHeader = activity.findViewById<View>(R.id.toggle_record_books)
-                assertNotNull("列表把手必须存在", listHeader)
                 assertTrue(activity.findViewById<TextView>(R.id.tv_list_count).text.contains("2"))
-                listHeader.performClick()
                 assertEquals(4, activity.findViewById<RecyclerView>(R.id.recycler_view).adapter?.itemCount)
                 assertFalse(activity.findViewById<View>(R.id.tv_list_empty).isVisible)
             }
@@ -114,14 +111,16 @@ class ReadStatisticsUiTest {
             await(scenario) { it.findViewById<TextView>(R.id.tv_duration)?.text?.isNotEmpty() == true }
             scenario.onActivity { activity ->
                 assertTrue(activity.findViewById<View>(R.id.tab_day).isSelected)
-                val selectedHour = activity.findViewById<TextView>(R.id.tv_selected_hour)
-                assertTrue("未选中时提示点击柱子", selectedHour.text.contains("点击柱子"))
+                // 未选中时不显示提示文字，也不显示时段详情面板
+                assertFalse(activity.findViewById<View>(R.id.hour_details).isVisible)
                 assertFalse(activity.findViewById<View>(R.id.previous_hour).isVisible)
                 assertFalse(activity.findViewById<View>(R.id.toggle_hour_books).isVisible)
                 val chart = activity.findViewById<ReadStatisticsChartView>(R.id.chart)
                 assertTrue(chart.bars.isNotEmpty())
                 chart.selectedIndex = 0
                 chart.performClick()
+                assertTrue(activity.findViewById<View>(R.id.hour_details).isVisible)
+                assertTrue(activity.findViewById<TextView>(R.id.tv_selected_hour).text.contains("·"))
                 assertTrue(activity.findViewById<View>(R.id.previous_hour).isVisible)
                 assertTrue(activity.findViewById<View>(R.id.toggle_hour_books).isVisible)
                 assertFalse(activity.findViewById<View>(R.id.hour_books).isVisible)
@@ -131,15 +130,18 @@ class ReadStatisticsUiTest {
             scenario.onActivity { activity ->
                 activity.findViewById<View>(R.id.tab_all).performClick()
                 assertEquals(View.VISIBLE, activity.findViewById<TextView>(R.id.tv_history).visibility)
-                // 排行列表默认折叠，只保留统计面板这一个 header
-                assertEquals(1, activity.findViewById<RecyclerView>(R.id.recycler_view).adapter?.itemCount)
-                activity.findViewById<View>(R.id.toggle_rank).performClick()
+                // 排行列表默认显示，不再需要把手
                 assertTrue((activity.findViewById<RecyclerView>(R.id.recycler_view).adapter?.itemCount ?: 0) > 1)
-                activity.findViewById<View>(R.id.toggle_rank).performClick()
-                assertEquals(1, activity.findViewById<RecyclerView>(R.id.recycler_view).adapter?.itemCount)
+                assertFalse(activity.findViewById<View>(R.id.selected_trend_panel).isVisible)
                 activity.findViewById<View>(R.id.tab_year).performClick()
                 assertTrue(activity.findViewById<TextView>(R.id.tv_period).text.contains(today.year.toString()))
+                val chart = activity.findViewById<ReadStatisticsChartView>(R.id.chart)
+                chart.selectedIndex = 0
+                chart.performClick()
+                assertTrue(activity.findViewById<View>(R.id.selected_trend_panel).isVisible)
+                assertTrue(activity.findViewById<TextView>(R.id.tv_selected_trend).text.contains("·"))
                 activity.findViewById<View>(R.id.tab_month).performClick()
+                assertFalse(activity.findViewById<View>(R.id.selected_trend_panel).isVisible)
             }
             scenario.onActivity { activity ->
                 val grid = activity.findViewById<GridLayout>(R.id.calendar_grid)
@@ -149,6 +151,8 @@ class ReadStatisticsUiTest {
                 assertFalse(day.isSelected)
                 assertTrue(activity.findViewById<TextView>(R.id.tv_calendar_peak).text.startsWith("阅读最多"))
                 day.performClick()
+                assertTrue(activity.findViewById<View>(R.id.selected_day_panel).isVisible)
+                assertFalse(activity.findViewById<View>(R.id.day_rank_header).isVisible)
                 assertTrue(activity.findViewById<TextView>(R.id.tv_selected_day).text.startsWith("${today.monthValue}月"))
                 assertTrue(activity.findViewById<TextView>(R.id.tv_selected_day).text.contains("字"))
                 assertFalse(activity.findViewById<View>(R.id.day_books).isVisible)

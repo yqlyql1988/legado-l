@@ -158,7 +158,6 @@ class ReadRecordHistoryTest {
             dao.insert(legacy, remote, known, other, unknown)
             val total = dao.allTime
             launch()
-            expandBookList()
             await { it.recyclerView.adapter?.itemCount == 7 && findRow(it, book.name, legacyLabel) != null }
             fun chooseAuthor() {
                 scenario!!.onActivity { activity ->
@@ -191,7 +190,6 @@ class ReadRecordHistoryTest {
             scenario!!.close()
             scenario = null
             launch()
-            expandBookList()
             await { it.recyclerView.adapter?.itemCount == 6 && findRow(it, book.name, book.author) != null }
             screenshot("reading-history-removed-author-reopened-$simple")
             assertEquals(expected, dao.all.toSet())
@@ -276,8 +274,7 @@ class ReadRecordHistoryTest {
         }.toTypedArray())
         AppConfig.readRecordSimpleLayout = false
         launch()
-        await { it.recyclerView.adapter?.itemCount == 2 }
-        expandBookList()
+        await { it.recyclerView.adapter?.itemCount == 85 }
         await { it.recyclerView.adapter?.itemCount == 85 }
         scenario!!.onActivity {
             assertTrue(it.findViewById<View>(R.id.summary_card).isAttachedToWindow)
@@ -286,7 +283,6 @@ class ReadRecordHistoryTest {
         instrumentation.waitForIdleSync()
         scenario!!.onActivity { it.views.recyclerView.scrollToPosition(0) }
         instrumentation.waitForIdleSync()
-        expandBookList()
         await { findRow(it, book.name) != null }
         // With two headers, removal must still target the tapped book rather than the next row.
         scenario!!.onActivity { findRow(it.views, book.name)!!.enhanced.ivRemove.performClick() }
@@ -297,7 +293,6 @@ class ReadRecordHistoryTest {
         scenario!!.onActivity { select(it, R.id.menu_simple_layout) }
         await { findRow(it, book.name) == null }
         scenario!!.recreate()
-        expandBookList()
         await { findRow(it, "Archived second") != null }
     }
 
@@ -323,7 +318,6 @@ class ReadRecordHistoryTest {
                         else AppCompatDelegate.MODE_NIGHT_NO)
                 }
                 launch()
-                expandBookList()
                 val expected = if (night) nightColor else Color.rgb(35, 148, 115)
                 await { findRow(it, "Archived second")?.enhanced?.ivCover?.let(::coverColor) == expected &&
                     findRow(it, book.name)?.enhanced?.ivCover?.let(::coverColor) == Color.rgb(35, 148, 115) }
@@ -333,7 +327,6 @@ class ReadRecordHistoryTest {
             }
             prefs.edit().remove(PreferKey.readRecordCoverDark).commit()
             launch()
-            expandBookList()
             await { binding ->
                 val image = findRow(binding, "Archived second")?.enhanced?.ivCover ?: return@await false
                 if (image.width == 0 || image.height == 0) return@await false
@@ -357,7 +350,6 @@ class ReadRecordHistoryTest {
     @Test
     fun layoutSwitchAndDayToggleRefreshRowFormats() {
         launch()
-        expandBookList()
         await { findRow(it, book.name)?.compact?.tvReadingTime?.text == "25小时" }
         scenario!!.onActivity { activity ->
             assertTrue(AppConfig.readRecordSimpleLayout)
@@ -380,7 +372,6 @@ class ReadRecordHistoryTest {
         }
         screenshot("reading-history-enhanced")
         scenario!!.recreate()
-        expandBookList()
         await { findRow(it, book.name)?.enhanced?.tvReadingTime?.text == "1天1小时" }
     }
 
@@ -412,7 +403,6 @@ class ReadRecordHistoryTest {
                         else AppCompatDelegate.MODE_NIGHT_NO)
                 }
                 launch()
-                expandBookList()
                 await { binding ->
                     findRow(binding, "Archived second")?.enhanced?.ivCover?.drawable != null &&
                         findRow(binding, book.name)?.enhanced?.ivCover?.let(::coverColor) == Color.rgb(35, 148, 115)
@@ -458,7 +448,6 @@ class ReadRecordHistoryTest {
         appDb.readRecordDao.update(record)
         val original = appDb.readRecordDao.all.toSet()
         launch()
-        expandBookList()
         await { findRow(it, book.name)?.compact?.tvReadingTime?.text == "25小时2分钟3秒" }
         scenario!!.onActivity {
             assertTrue(AppConfig.readRecordShowSeconds)
@@ -471,7 +460,6 @@ class ReadRecordHistoryTest {
         scenario!!.onActivity { select(it, R.id.menu_use_days) }
         await { findRow(it, book.name)?.enhanced?.tvReadingTime?.text == "1天1小时2分钟" }
         scenario!!.recreate()
-        expandBookList()
         await { findRow(it, book.name)?.enhanced?.tvReadingTime?.text == "1天1小时2分钟" }
         scenario!!.onActivity {
             assertFalse(AppConfig.readRecordShowSeconds)
@@ -495,7 +483,6 @@ class ReadRecordHistoryTest {
         AppConfig.readRecordSimpleLayout = false
         val start = SystemClock.elapsedRealtime()
         launch()
-        expandBookList()
         await { it.recyclerView.adapter?.itemCount == 6377 && findRow(it, book.name) != null }
         val elapsed = SystemClock.elapsedRealtime() - start
         assertTrue("First history rows took ${elapsed}ms", elapsed < 8000)
@@ -590,7 +577,6 @@ class ReadRecordHistoryTest {
 
             AppConfig.readRecordSimpleLayout = false
             launch()
-            expandBookList()
             await { binding ->
                 val first = findRow(binding, book.name, book.author)?.enhanced
                 val second = findRow(binding, other.name, other.author)?.enhanced
@@ -718,7 +704,6 @@ class ReadRecordHistoryTest {
         assertTrue(retained.isFile)
         AppConfig.readRecordSimpleLayout = false
         launch()
-        expandBookList()
         await { findRow(it, book.name)?.enhanced?.tvChapter?.text == book.durChapterTitle }
         scenario!!.onActivity { activity ->
             findRow(activity.views, book.name)!!.enhanced.ivRemove.performClick()
@@ -748,7 +733,6 @@ class ReadRecordHistoryTest {
             assertArrayEquals(cover.readBytes(), File(saved.coverUrl!!).readBytes())
             AppConfig.readRecordSimpleLayout = false
             launch()
-            expandBookList()
             await { findRow(it, book.name)?.enhanced?.tvChapter?.text == replacement.durChapterTitle }
             assertEquals("Showing the new bookshelf chapter must not replace the saved snapshot", saved,
                 appDb.readRecordDao.getRecord(AppConst.androidId, book.name, book.author))
@@ -811,7 +795,6 @@ class ReadRecordHistoryTest {
         try {
             AppConfig.readRecordSimpleLayout = false
             launch()
-            expandBookList()
             await { findRow(it, book.name) != null }
             scenario!!.onActivity { activity ->
                 assertNoTextOverflow(findRow(activity.views, book.name)!!.enhanced.root)
@@ -830,43 +813,6 @@ class ReadRecordHistoryTest {
     }
 
     private fun launch() { scenario = ActivityScenario.launch(ReadRecordActivity::class.java) }
-
-    /**
-     * 阅读记录页的书籍列表默认折叠；滚动到列表标题后点击把手展开，
-     * 让后续断言能定位到列表行。
-     */
-    private fun expandBookList() {
-        var expanded = false
-        scenario!!.onActivity { activity ->
-            expanded = (activity.views.recyclerView.adapter?.itemCount ?: 0) > 2
-            activity.views.recyclerView.scrollToPosition(1)
-        }
-        if (expanded) return
-        val deadline = SystemClock.uptimeMillis() + 10_000
-        while (SystemClock.uptimeMillis() < deadline) {
-            instrumentation.waitForIdleSync()
-            var toggle: View? = null
-            scenario!!.onActivity { activity -> toggle = findListToggle(activity) }
-            val target = toggle
-            if (target != null) {
-                scenario!!.onActivity { target.performClick() }
-                instrumentation.waitForIdleSync()
-                return
-            }
-            SystemClock.sleep(50)
-        }
-        throw AssertionError("Book list handle did not appear")
-    }
-
-    private fun findListToggle(activity: ReadRecordActivity): View? {
-        val recycler = activity.views.recyclerView
-        for (position in 0 until (recycler.adapter?.itemCount ?: 0)) {
-            val view = recycler.layoutManager?.findViewByPosition(position) ?: continue
-            val toggle = view.findViewById<View>(R.id.toggle_record_books) ?: continue
-            return toggle
-        }
-        return null
-    }
 
     private val ReadRecordActivity.views: ActivityReadRecordBinding
         get() = ReadRecordActivity::class.java.getDeclaredMethod("getBinding").apply {

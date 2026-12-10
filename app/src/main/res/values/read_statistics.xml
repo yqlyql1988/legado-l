@@ -78,6 +78,8 @@
     <string name="read_statistics_more">多</string>
     <string name="read_statistics_month_day">%1$d月%2$d日</string>
     <string name="read_statistics_selected_day">%1$s · %2$s</string>
+    <string name="read_statistics_previous_item">上一项</string>
+    <string name="read_statistics_next_item">下一项</string>
     <string name="read_statistics_selected_metrics">%1$s · %2$s · %3$s · %4$s</string>
     <string name="read_statistics_tap_hour">点击柱子查看时段明细</string>
     <string name="read_statistics_expand_rank_books">书籍列表 · 展开</string>

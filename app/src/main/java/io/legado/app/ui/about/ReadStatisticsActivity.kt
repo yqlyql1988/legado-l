@@ -38,10 +38,6 @@ class ReadStatisticsActivity : BaseActivity<ActivityReadStatisticsBinding>() {
                 updateRankList()
             }
 
-            override fun onRankExpandedChanged(expanded: Boolean) {
-                updateRankList()
-            }
-
             override fun scrollToTop() {
                 binding.recyclerView.scrollToPosition(0)
             }
@@ -91,7 +87,7 @@ class ReadStatisticsActivity : BaseActivity<ActivityReadStatisticsBinding>() {
 
     private fun updateRankList() {
         val current = summary ?: return
-        adapter.setItems(if (panel.rankExpanded) current.books else emptyList())
+        adapter.setItems(current.books)
     }
 
     private inner class StatisticsAdapter(context: Context) :

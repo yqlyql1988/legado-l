@@ -32,24 +32,6 @@
             android:textSize="12sp" />
     </LinearLayout>
 
-    <FrameLayout
-        android:id="@+id/toggle_record_books"
-        android:layout_width="match_parent"
-        android:layout_height="24dp"
-        android:layout_marginTop="4dp"
-        android:clickable="true"
-        android:contentDescription="@string/read_record_expand_books"
-        android:focusable="true"
-        android:foreground="?attr/selectableItemBackgroundBorderless">
-
-        <View
-            android:layout_width="44dp"
-            android:layout_height="4dp"
-            android:layout_gravity="center"
-            android:alpha="0.5"
-            android:background="@drawable/bg_review_drag_handle" />
-    </FrameLayout>
-
     <TextView
         android:id="@+id/tv_list_empty"
         android:layout_width="match_parent"
