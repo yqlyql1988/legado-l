@@ -37,11 +37,6 @@
     </item>
 
     <item
-        android:id="@+id/menu_statistics"
-        android:title="@string/read_statistics"
-        app:showAsAction="never" />
-
-    <item
         android:id="@+id/menu_enable_record"
         android:checkable="true"
         android:title="@string/enable_record"
@@ -63,6 +58,12 @@
         android:id="@+id/menu_show_seconds"
         android:checkable="true"
         android:title="@string/read_record_show_seconds"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/menu_fixed_card"
+        android:checkable="true"
+        android:title="@string/read_record_fixed_card"
         app:showAsAction="never" />
 
     <item

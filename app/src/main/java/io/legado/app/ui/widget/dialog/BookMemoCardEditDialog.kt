@@ -4,12 +4,10 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.widget.ArrayAdapter
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.SeekBar
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
@@ -58,10 +56,6 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
     private val selectImage = registerForActivityResult(HandleFileContract()) { result ->
         result.uri?.let { addImage(it) }
     }
-    private val contentScrollListener =
-        ViewTreeObserver.OnScrollChangedListener { updateContentScrollBar() }
-    private val contentLayoutListener =
-        ViewTreeObserver.OnGlobalLayoutListener { updateContentScrollBar() }
 
     private data class PendingImage(
         val id: String,
@@ -88,16 +82,20 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
         readerActivity?.let { it.bottomDialog++ }
         binding.root.setBackgroundColor(requireContext().getColor(R.color.background))
         binding.memoCardTitleInput.doAfterTextChanged { binding.memoCardTitleInput.error = null }
-        binding.memoCardContentInput.setOnTouchListener { view, event ->
-            when (event.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN,
-                android.view.MotionEvent.ACTION_MOVE ->
-                    view.parent?.requestDisallowInterceptTouchEvent(true)
-                android.view.MotionEvent.ACTION_UP,
-                android.view.MotionEvent.ACTION_CANCEL ->
-                    view.parent?.requestDisallowInterceptTouchEvent(false)
+        binding.memoCardContentInput.apply {
+            isVerticalScrollBarEnabled = true
+            isScrollbarFadingEnabled = false
+            setOnTouchListener { view, event ->
+                when (event.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN,
+                    android.view.MotionEvent.ACTION_MOVE ->
+                        view.parent?.requestDisallowInterceptTouchEvent(true)
+                    android.view.MotionEvent.ACTION_UP,
+                    android.view.MotionEvent.ACTION_CANCEL ->
+                        view.parent?.requestDisallowInterceptTouchEvent(false)
+                }
+                false
             }
-            false
         }
         binding.memoCardContentInput.setText(savedInstanceState?.getString(ARG_CONTENT).orEmpty())
         binding.memoCardTagsInput.setText(savedInstanceState?.getString(ARG_TAGS).orEmpty())
@@ -159,56 +157,6 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
             selectImage.launch { mode = HandleFileContract.IMAGE }
         }
         binding.memoCardSave.setOnClickListener { save() }
-        binding.memoCardContentScrollBar.setOnSeekBarChangeListener(
-            object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                    if (!fromUser) return
-                    val max = maxContentScrollY()
-                    binding.memoCardContentInput.scrollTo(
-                        0,
-                        (max.toLong() * progress / seekBar.max).toInt(),
-                    )
-                }
-
-                override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
-
-                override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
-            }
-        )
-        binding.memoCardContentInput.viewTreeObserver
-            .addOnScrollChangedListener(contentScrollListener)
-        binding.memoCardContentInput.viewTreeObserver
-            .addOnGlobalLayoutListener(contentLayoutListener)
-        binding.memoCardContentInput.doAfterTextChanged {
-            binding.memoCardContentInput.post { updateContentScrollBar() }
-        }
-        binding.memoCardContentInput.post { updateContentScrollBar() }
-    }
-
-    override fun onDestroyView() {
-        binding.memoCardContentInput.viewTreeObserver
-            .removeOnScrollChangedListener(contentScrollListener)
-        binding.memoCardContentInput.viewTreeObserver
-            .removeOnGlobalLayoutListener(contentLayoutListener)
-        super.onDestroyView()
-    }
-
-    private fun maxContentScrollY(): Int {
-        val content = binding.memoCardContentInput
-        val layout = content.layout ?: return 0
-        return (layout.height + content.totalPaddingTop + content.totalPaddingBottom - content.height)
-            .coerceAtLeast(0)
-    }
-
-    private fun updateContentScrollBar() {
-        if (!isAdded || view == null) return
-        val max = maxContentScrollY()
-        val scrollBar = binding.memoCardContentScrollBar
-        binding.memoCardContentScroll.isVisible = max > 0
-        scrollBar.isEnabled = max > 0
-        val progress = if (max == 0) 0 else
-            (binding.memoCardContentInput.scrollY.coerceIn(0, max) * scrollBar.max.toLong() / max).toInt()
-        if (scrollBar.progress != progress) scrollBar.progress = progress
     }
 
     private fun save() {
