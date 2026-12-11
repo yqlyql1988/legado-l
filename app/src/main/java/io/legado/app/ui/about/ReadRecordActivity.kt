@@ -23,17 +23,12 @@ import io.legado.app.databinding.ItemReadRecordDisplayBinding
 import io.legado.app.databinding.ViewReadRecordListHeaderBinding
 import io.legado.app.databinding.ViewReadStatisticsHeaderBinding
 import io.legado.app.help.config.AppConfig
-import io.legado.app.help.config.LocalConfig
 import io.legado.app.help.book.ReadRecordCoverCache
-import io.legado.app.help.book.ReadStatisticsSnapshot
 import io.legado.app.help.book.ReadStatisticsSummary
 import io.legado.app.lib.dialogs.alert
 import io.legado.app.lib.theme.primaryTextColor
 import io.legado.app.utils.applyNavigationBarPadding
 import io.legado.app.utils.applyTint
-import io.legado.app.utils.cnCompare
-import io.legado.app.utils.getInt
-import io.legado.app.utils.putInt
 import io.legado.app.utils.viewbindingdelegate.viewBinding
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.launch
@@ -58,16 +53,7 @@ internal fun formatDuring(mss: Long, useDays: Boolean = false, showSeconds: Bool
 class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
 
     private val adapter by lazy { RecordAdapter(this) }
-    private var sortMode
-        // 未设置过排序时默认按当前周期阅读时长降序
-        get() = if (LocalConfig.all.containsKey("readRecordSort")) {
-            LocalConfig.getInt("readRecordSort")
-        } else 1
-        set(value) {
-            LocalConfig.putInt("readRecordSort", value)
-        }
     private var records: List<ReadRecordShow> = emptyList()
-    private var lastSnapshot: ReadStatisticsSnapshot? = null
     private val searchView: SearchView by lazy {
         binding.titleBar.findViewById(R.id.search_view)
     }
@@ -86,10 +72,8 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
             this, statisticsHeader, showRankSection = false,
             object : ReadStatisticsPanel.Host {
                 override fun onStatisticsRendered(summary: ReadStatisticsSummary) {
-                    if (lastSnapshot !== panel.snapshot) {
-                        lastSnapshot = panel.snapshot
-                        updateRecordList()
-                    }
+                    // 切换累计／年度／月度／日度后列表要跟着换
+                    updateRecordList()
                 }
 
                 override fun scrollToTop() {
@@ -126,34 +110,11 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
         menu.findItem(R.id.menu_simple_layout)?.isChecked = AppConfig.readRecordSimpleLayout
         menu.findItem(R.id.menu_use_days)?.isChecked = AppConfig.readRecordUseDays
         menu.findItem(R.id.menu_show_seconds)?.isChecked = AppConfig.readRecordShowSeconds
-        when (sortMode) {
-            1 -> menu.findItem(R.id.menu_sort_read_long)?.isChecked = true
-            2 -> menu.findItem(R.id.menu_sort_read_time)?.isChecked = true
-            else -> menu.findItem(R.id.menu_sort_name)?.isChecked = true
-        }
         return super.onMenuOpened(featureId, menu)
     }
 
     override fun onCompatOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
-            R.id.menu_sort_name -> {
-                sortMode = 0
-                item.isChecked = true
-                updateRecordList()
-            }
-
-            R.id.menu_sort_read_long -> {
-                sortMode = 1
-                item.isChecked = true
-                updateRecordList()
-            }
-
-            R.id.menu_sort_read_time -> {
-                sortMode = 2
-                item.isChecked = true
-                updateRecordList()
-            }
-
             R.id.menu_enable_record -> {
                 AppConfig.enableReadRecord = !item.isChecked
             }
@@ -217,15 +178,7 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
             query.isEmpty() || it.bookName.contains(query, true) ||
                 it.displayAuthor.contains(query, true)
         }
-        records = when (sortMode) {
-            2 -> filtered.sortedByDescending { it.lastRead }
-            0 -> filtered.sortedWith { o1, o2 ->
-                o1.bookName.cnCompare(o2.bookName).takeIf { it != 0 }
-                    ?: o1.displayAuthor.cnCompare(o2.displayAuthor)
-            }
-            // 默认按当前周期阅读时长降序，panel 已排好
-            else -> filtered
-        }
+        records = filtered
         listHeader.tvListCount.text = getString(R.string.read_record_list_count, records.size)
         listHeader.tvListEmpty.isVisible = records.isEmpty()
         adapter.setItems(records)
