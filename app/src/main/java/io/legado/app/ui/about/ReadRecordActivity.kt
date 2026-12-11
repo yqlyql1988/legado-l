@@ -59,7 +59,10 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
 
     private val adapter by lazy { RecordAdapter(this) }
     private var sortMode
-        get() = LocalConfig.getInt("readRecordSort")
+        // 未设置过排序时默认按当前周期阅读时长降序
+        get() = if (LocalConfig.all.containsKey("readRecordSort")) {
+            LocalConfig.getInt("readRecordSort")
+        } else 1
         set(value) {
             LocalConfig.putInt("readRecordSort", value)
         }
@@ -209,17 +212,19 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
 
     private fun updateRecordList() {
         val query = searchView.query?.toString()?.trim().orEmpty()
-        val filtered = panel.snapshot.records.filter {
+        // 底部列表跟随当前统计周期：累计显示累计、年度显示年度、月度显示月度、日度显示当天
+        val filtered = panel.currentAllBooks.filter {
             query.isEmpty() || it.bookName.contains(query, true) ||
                 it.displayAuthor.contains(query, true)
         }
         records = when (sortMode) {
-            1 -> filtered.sortedByDescending { it.readTime }
             2 -> filtered.sortedByDescending { it.lastRead }
-            else -> filtered.sortedWith { o1, o2 ->
+            0 -> filtered.sortedWith { o1, o2 ->
                 o1.bookName.cnCompare(o2.bookName).takeIf { it != 0 }
                     ?: o1.displayAuthor.cnCompare(o2.displayAuthor)
             }
+            // 默认按当前周期阅读时长降序，panel 已排好
+            else -> filtered
         }
         listHeader.tvListCount.text = getString(R.string.read_record_list_count, records.size)
         listHeader.tvListEmpty.isVisible = records.isEmpty()
