@@ -40,43 +40,28 @@
                 android:maxLines="2" />
         </io.legado.app.ui.widget.text.TextInputLayout>
 
-        <FrameLayout
+        <io.legado.app.ui.widget.text.TextInputLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:paddingTop="4dp">
 
-            <io.legado.app.ui.widget.text.TextInputLayout
+            <io.legado.app.lib.theme.view.ThemeEditText
+                android:id="@+id/memo_card_content_input"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingEnd="24dp">
-
-                <io.legado.app.lib.theme.view.ThemeEditText
-                    android:id="@+id/memo_card_content_input"
-                    android:layout_width="match_parent"
-                    android:layout_height="180dp"
-                    android:gravity="top|start"
-                    android:hint="@string/book_memo_content"
-                    android:inputType="textCapSentences|textMultiLine"
-                    android:scrollbars="none" />
-            </io.legado.app.ui.widget.text.TextInputLayout>
-
-            <io.legado.app.ui.widget.seekbar.VerticalSeekBarWrapper
-                android:id="@+id/memo_card_content_scroll"
-                android:layout_width="36dp"
-                android:layout_height="match_parent"
-                android:layout_gravity="end"
-                android:visibility="invisible">
-
-                <io.legado.app.lib.theme.view.ThemeSeekBar
-                    android:id="@+id/memo_card_content_scroll_bar"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:contentDescription="@string/scroll_bar"
-                    android:minHeight="36dp"
-                    android:max="10000"
-                    android:rotation="90" />
-            </io.legado.app.ui.widget.seekbar.VerticalSeekBarWrapper>
-        </FrameLayout>
+                android:layout_height="180dp"
+                android:gravity="top|start"
+                android:hint="@string/book_memo_content"
+                android:inputType="textCapSentences|textMultiLine"
+                android:fadeScrollbars="false"
+                android:scrollbarAlwaysDrawVerticalTrack="true"
+                android:scrollbarDefaultDelayBeforeFade="0"
+                android:scrollbarFadeDuration="0"
+                android:scrollbarSize="9dp"
+                android:scrollbarStyle="insideInset"
+                android:scrollbarThumbVertical="@drawable/memo_scrollbar_thumb"
+                android:scrollbarTrackVertical="@drawable/memo_scrollbar_track"
+                android:scrollbars="vertical" />
+        </io.legado.app.ui.widget.text.TextInputLayout>
 
         <Button
             android:id="@+id/memo_card_add_image"

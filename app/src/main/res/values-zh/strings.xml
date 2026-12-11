@@ -1787,10 +1787,6 @@
     <string name="read_record_no_chapter">暂无章节数据</string>
     <string name="read_record_no_author">暂无作者数据</string>
     <string name="read_record_legacy_authors">旧版合并记录：%1$s</string>
-    <string name="read_record_list_title">书籍列表</string>
-    <string name="read_record_list_count">共 %1$d 本</string>
-    <string name="read_record_expand_books">书籍列表 · 展开</string>
-    <string name="read_record_collapse_books">书籍列表 · 收起</string>
     <string name="read_record_empty">暂无阅读记录</string>
     <string name="backup_content_read_record_covers">阅读记录封面快照</string>
     <string name="book_memo">备忘</string>
