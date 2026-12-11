@@ -132,6 +132,11 @@ internal class ReadStatisticsPanel(
         header.tabMonth.setOnClickListener { selectPeriod(ReadStatisticsPeriod.MONTH) }
         header.tabDay.setOnClickListener { selectPeriod(ReadStatisticsPeriod.DAY) }
         header.graphTrend.setOnClickListener {
+            if (period == ReadStatisticsPeriod.DAY) {
+                showHours = true
+                render()
+                return@setOnClickListener
+            }
             showHours = false
             render()
         }
@@ -266,7 +271,11 @@ internal class ReadStatisticsPanel(
         val changed = period != value
         period = value
         clampPeriod()
-        if (changed) resetSelection()
+        if (changed) {
+            // 日度始终显示时段分布；其他周期进入页面时显示趋势或月历。
+            showHours = value == ReadStatisticsPeriod.DAY
+            resetSelection()
+        }
         render()
         host.scrollToTop()
     }
@@ -622,7 +631,10 @@ internal class ReadStatisticsPanel(
         header.selectedTrendPanel.isVisible = false
         header.selectedDayPanel.isVisible = false
         header.hourDetails.isVisible = false
+        header.trendBooksScroll.isVisible = false
         header.trendBooks.isVisible = false
+        header.hourBooksScroll.isVisible = false
+        header.dayBooksScroll.isVisible = false
         if (showHours || period == ReadStatisticsPeriod.DAY) {
             hourly = snapshot.hourlySummary(period, year, month, if (qualifiedOnly) minimum else 0, day,
                 AppConfig.readStatisticsIntervalHours)
@@ -691,13 +703,20 @@ internal class ReadStatisticsPanel(
         trendBarCount = bars.size
         header.chart.bars = bars
         header.chart.onBarSelected = { index ->
-            if (selectedTrend == index) {
-                selectedTrend = -1
+            if (period == ReadStatisticsPeriod.DAY) {
+                // A callback retained by the chart during a period switch must
+                // never bring the daily page back to a monthly trend.
+                showHours = true
+                render()
             } else {
-                selectedTrend = index
-                trendBooksExpanded = true
+                if (selectedTrend == index) {
+                    selectedTrend = -1
+                } else {
+                    selectedTrend = index
+                    trendBooksExpanded = true
+                }
+                renderChart(summary)
             }
-            renderChart(summary)
         }
         header.chart.selectedIndex = selectedTrend
         with(header) {
@@ -705,6 +724,7 @@ internal class ReadStatisticsPanel(
             selectedTrendPanel.isVisible = selected != null
             toggleTrendBooks.isVisible = selected != null
             // 选中趋势柱后默认展开该期间书籍列表，点把手可收起
+            trendBooksScroll.isVisible = selected != null && trendBooksExpanded
             trendBooks.isVisible = selected != null && trendBooksExpanded
             if (selected != null) {
                 val bar = bars[selected]
@@ -740,6 +760,7 @@ internal class ReadStatisticsPanel(
     private fun renderTrendBooks(prefix: String) {
         header.trendBooks.removeAllViews()
         val books = snapshot.booksForDatePrefix(prefix)
+        header.trendBooksScroll.isVisible = books.isNotEmpty()
         header.trendBooks.isVisible = books.isNotEmpty()
         if (books.isEmpty()) return
         books.forEachIndexed { index, record ->
@@ -778,6 +799,10 @@ internal class ReadStatisticsPanel(
     private fun renderHourly() {
         val interval = AppConfig.readStatisticsIntervalHours
         val buckets = hourly.buckets
+        // Replace the previous trend callback before handling an empty day. This
+        // prevents the first tap after switching to daily mode from invoking a
+        // stale monthly or yearly trend renderer.
+        header.chart.onBarSelected = null
         if (buckets.isEmpty()) {
             header.chart.bars = emptyList()
             header.chart.selectedIndex = -1
@@ -793,6 +818,8 @@ internal class ReadStatisticsPanel(
             hourInterval.text = activity.getString(R.string.read_statistics_interval, interval)
             chart.bars = buckets.map { ReadStatisticsBar(it.startHour.toString().padStart(2, '0'), it.duration) }
             chart.onBarSelected = { value ->
+                // 日度柱图只允许留在时段分布，避免首次点击沿用趋势图状态。
+                showHours = true
                 val hour = buckets[value].startHour
                 if (selectedHour == hour) {
                     selectedHour = -1
@@ -813,6 +840,7 @@ internal class ReadStatisticsPanel(
             hourDetails.isVisible = selected != null
             toggleHourBooks.isVisible = selected != null
             // 选中后默认展开该时段的书籍列表，点把手可收起
+            hourBooksScroll.isVisible = selected != null && hourBooksExpanded
             hourBooks.isVisible = selected != null && hourBooksExpanded
             if (selected == null) {
                 tvSelectedHour.text = ""
@@ -977,6 +1005,7 @@ internal class ReadStatisticsPanel(
         header.dayRankHeader.isVisible = false
         header.toggleDayBooks.isVisible = day != null
         // 选中日期后默认展开当天书籍列表，点把手可收起
+        header.dayBooksScroll.isVisible = day != null && dayBooksExpanded
         header.dayBooks.isVisible = day != null && dayBooksExpanded
         if (day == null) {
             header.tvSelectedDay.text = ""

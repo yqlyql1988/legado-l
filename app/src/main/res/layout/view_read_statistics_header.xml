@@ -507,12 +507,25 @@
                     android:background="@drawable/bg_review_drag_handle" />
             </FrameLayout>
 
-            <LinearLayout
-                android:id="@+id/trend_books"
+            <ScrollView
+                android:id="@+id/trend_books_scroll"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:visibility="gone" />
+                android:layout_height="220dp"
+                android:fadeScrollbars="false"
+                android:fillViewport="false"
+                android:overScrollMode="ifContentScrolls"
+                android:scrollbarDefaultDelayBeforeFade="0"
+                android:scrollbarFadeDuration="0"
+                android:scrollbarStyle="insideOverlay"
+                android:scrollbars="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:id="@+id/trend_books"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </ScrollView>
 
             <LinearLayout
                 android:id="@+id/hour_details"
@@ -590,12 +603,25 @@
                         android:background="@drawable/bg_review_drag_handle" />
                 </FrameLayout>
 
-                <LinearLayout
-                    android:id="@+id/hour_books"
+                <ScrollView
+                    android:id="@+id/hour_books_scroll"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:visibility="gone" />
+                    android:layout_height="220dp"
+                    android:fadeScrollbars="false"
+                    android:fillViewport="false"
+                    android:overScrollMode="ifContentScrolls"
+                    android:scrollbarDefaultDelayBeforeFade="0"
+                    android:scrollbarFadeDuration="0"
+                    android:scrollbarStyle="insideOverlay"
+                    android:scrollbars="vertical"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:id="@+id/hour_books"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
+                </ScrollView>
             </LinearLayout>
 
             <LinearLayout
@@ -699,12 +725,25 @@
                         android:background="@drawable/bg_review_drag_handle" />
                 </FrameLayout>
 
-                <LinearLayout
-                    android:id="@+id/day_books"
+                <ScrollView
+                    android:id="@+id/day_books_scroll"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:visibility="gone" />
+                    android:layout_height="220dp"
+                    android:fadeScrollbars="false"
+                    android:fillViewport="false"
+                    android:overScrollMode="ifContentScrolls"
+                    android:scrollbarDefaultDelayBeforeFade="0"
+                    android:scrollbarFadeDuration="0"
+                    android:scrollbarStyle="insideOverlay"
+                    android:scrollbars="vertical"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:id="@+id/day_books"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
+                </ScrollView>
             </LinearLayout>
         </LinearLayout>
     </androidx.cardview.widget.CardView>
