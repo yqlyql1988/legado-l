@@ -287,6 +287,19 @@ data class ReadStatisticsSnapshot(
             .thenBy { it.bookName }.thenBy { it.author })
     }
 
+    /** Books with reading time inside a date prefix such as "2026-" or "2026-11-". */
+    fun booksForDatePrefix(prefix: String): List<ReadRecordShow> {
+        val metrics = daily.filter { it.date.startsWith(prefix) }
+            .groupBy { it.bookName to it.author }
+            .mapValues { (_, rows) -> rows.sumOf { it.readTime } to rows.sumOf { it.readWords } }
+        return records.mapNotNull { record ->
+            metrics[record.bookName to record.author]?.takeIf { it.first > 0 }?.let {
+                record.copy(readTime = it.first, readWords = it.second)
+            }
+        }.sortedWith(compareByDescending<ReadRecordShow> { it.readTime }
+            .thenBy { it.bookName }.thenBy { it.author })
+    }
+
     fun summary(
         period: ReadStatisticsPeriod,
         year: Int,

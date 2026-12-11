@@ -93,8 +93,9 @@ internal class ReadStatisticsPanel(
     private var month = LocalDate.now().monthValue
     private var day = LocalDate.now().dayOfMonth
     private var showHours = false
-    private var hourBooksExpanded = false
-    private var dayBooksExpanded = false
+    private var hourBooksExpanded = true
+    private var dayBooksExpanded = true
+    private var trendBooksExpanded = true
     private var selectedHour = -1
     private var selectedDay: String? = null
     private var selectedTrend = -1
@@ -145,6 +146,10 @@ internal class ReadStatisticsPanel(
         header.toggleDayBooks.setOnClickListener {
             dayBooksExpanded = !dayBooksExpanded
             lastSummary?.let { renderCalendar(it) }
+        }
+        header.toggleTrendBooks.setOnClickListener {
+            trendBooksExpanded = !trendBooksExpanded
+            lastSummary?.let { renderChart(it) }
         }
         header.previousTrend.setOnClickListener { selectTrend(-1) }
         header.nextTrend.setOnClickListener { selectTrend(1) }
@@ -208,6 +213,7 @@ internal class ReadStatisticsPanel(
         outState.putBoolean("showHours", showHours)
         outState.putBoolean("hourBooksExpanded", hourBooksExpanded)
         outState.putBoolean("dayBooksExpanded", dayBooksExpanded)
+        outState.putBoolean("trendBooksExpanded", trendBooksExpanded)
         outState.putInt("selectedHour", selectedHour)
         outState.putString("day", selectedDay)
         outState.putInt("selectedTrend", selectedTrend)
@@ -219,8 +225,9 @@ internal class ReadStatisticsPanel(
         month = state.getInt("month", month).coerceIn(1, 12)
         day = state.getInt("dateDay", day)
         showHours = state.getBoolean("showHours", false)
-        hourBooksExpanded = state.getBoolean("hourBooksExpanded", false)
-        dayBooksExpanded = state.getBoolean("dayBooksExpanded", false)
+        hourBooksExpanded = state.getBoolean("hourBooksExpanded", true)
+        dayBooksExpanded = state.getBoolean("dayBooksExpanded", true)
+        trendBooksExpanded = state.getBoolean("trendBooksExpanded", true)
         selectedHour = state.getInt("selectedHour", -1)
         if (state.containsKey("day")) selectedDay = state.getString("day")
         selectedTrend = state.getInt("selectedTrend", -1)
@@ -281,8 +288,9 @@ internal class ReadStatisticsPanel(
         selectedHour = -1
         selectedDay = null
         selectedTrend = -1
-        hourBooksExpanded = false
-        dayBooksExpanded = false
+        hourBooksExpanded = true
+        dayBooksExpanded = true
+        trendBooksExpanded = true
     }
 
     private fun jumpToPeriod(value: YearMonth, clearSelection: Boolean = false) {
@@ -610,6 +618,8 @@ internal class ReadStatisticsPanel(
         // 每次切换图表先隐藏详情面板，由当前图表按需显示，避免时段视图残留趋势明细
         header.selectedTrendPanel.isVisible = false
         header.selectedDayPanel.isVisible = false
+        header.hourDetails.isVisible = false
+        header.trendBooks.isVisible = false
         if (showHours || period == ReadStatisticsPeriod.DAY) {
             hourly = snapshot.hourlySummary(period, year, month, if (qualifiedOnly) minimum else 0, day,
                 AppConfig.readStatisticsIntervalHours)
@@ -685,6 +695,9 @@ internal class ReadStatisticsPanel(
         with(header) {
             val selected = selectedTrend.takeIf { it in bars.indices }
             selectedTrendPanel.isVisible = selected != null
+            toggleTrendBooks.isVisible = selected != null
+            // 选中趋势柱后默认展开该期间书籍列表，点把手可收起
+            trendBooks.isVisible = selected != null && trendBooksExpanded
             if (selected != null) {
                 val bar = bars[selected]
                 val prefix = if (period == ReadStatisticsPeriod.ALL) "${bar.label}-"
@@ -697,6 +710,13 @@ internal class ReadStatisticsPanel(
                 tvSelectedTrend.text = detailText(label, bar.duration, words, wordDuration)
                 previousTrend.isEnabled = selected > 0
                 nextTrend.isEnabled = selected < bars.lastIndex
+                toggleTrendBooks.contentDescription = activity.getString(
+                    if (trendBooksExpanded) R.string.read_statistics_collapse_trend_books
+                    else R.string.read_statistics_expand_trend_books
+                )
+                if (trendBooksExpanded) renderTrendBooks(prefix) else trendBooks.removeAllViews()
+            } else {
+                trendBooks.removeAllViews()
             }
             val peak = bars.maxByOrNull { it.duration }
             tvPeak.text = peak?.takeIf { it.duration > 0 }?.let {
@@ -705,6 +725,21 @@ internal class ReadStatisticsPanel(
                 else activity.getString(R.string.read_statistics_month_period, year, it.label.toInt())
                 activity.getString(R.string.read_statistics_peak, label, duration(it.duration))
             }.orEmpty()
+        }
+    }
+
+    /** 趋势选中后直接列出该年或该月有阅读时长的书籍。 */
+    private fun renderTrendBooks(prefix: String) {
+        header.trendBooks.removeAllViews()
+        val books = snapshot.booksForDatePrefix(prefix)
+        header.trendBooks.isVisible = books.isNotEmpty()
+        if (books.isEmpty()) return
+        books.forEachIndexed { index, record ->
+            val row = ItemReadStatisticsBinding.inflate(activity.layoutInflater, header.trendBooks, false)
+            bindBook(row, record, index, books.first().readTime,
+                readWordsSpeed(record.readWords, record.readTime))
+            row.root.setOnClickListener { activity.openRecordedBook(record) }
+            header.trendBooks.addView(row.root)
         }
     }
 
@@ -724,7 +759,6 @@ internal class ReadStatisticsPanel(
         month = target.monthValue
         day = target.dayOfMonth
         selectedDay = target.toString()
-        dayBooksExpanded = false
         render()
     }
 
@@ -751,7 +785,6 @@ internal class ReadStatisticsPanel(
             chart.onBarSelected = { value ->
                 val hour = buckets[value].startHour
                 selectedHour = if (selectedHour == hour) -1 else hour
-                hourBooksExpanded = false
                 renderHourly()
             }
             chart.selectedIndex = if (selected == null) -1 else (selectedHour / interval)
@@ -762,11 +795,11 @@ internal class ReadStatisticsPanel(
             previousHour.isVisible = selected != null
             nextHour.isVisible = selected != null
             hourDivider.isVisible = selected != null
-            toggleHourBooks.isVisible = selected != null
             hourDetails.isVisible = selected != null
+            toggleHourBooks.isVisible = selected != null
+            // 选中后默认展开该时段的书籍列表，点把手可收起
             hourBooks.isVisible = selected != null && hourBooksExpanded
             if (selected == null) {
-                // 未选中时不显示提示文字，选中后由详情面板接管
                 tvSelectedHour.text = ""
                 hourBooks.removeAllViews()
                 return@with
@@ -815,7 +848,6 @@ internal class ReadStatisticsPanel(
         if (hourly.buckets.isEmpty()) return
         val interval = AppConfig.readStatisticsIntervalHours
         selectedHour = ((selectedHour / interval + offset).coerceIn(hourly.buckets.indices)) * interval
-        hourBooksExpanded = false
         renderHourly()
     }
 
@@ -904,7 +936,6 @@ internal class ReadStatisticsPanel(
                 contentDescription = activity.getString(R.string.read_statistics_day_accessibility, key, duration(elapsed))
                 setOnClickListener {
                     selectedDay = key.takeUnless { it == selectedDay }
-                    dayBooksExpanded = false
                     renderCalendar(summary)
                 }
             }, 44)
@@ -924,6 +955,7 @@ internal class ReadStatisticsPanel(
         // 日历详情只展示日期、时长、字数和速度，不再显示书籍数量
         header.dayRankHeader.isVisible = false
         header.toggleDayBooks.isVisible = day != null
+        // 选中日期后默认展开当天书籍列表，点把手可收起
         header.dayBooks.isVisible = day != null && dayBooksExpanded
         if (day == null) {
             header.tvSelectedDay.text = ""

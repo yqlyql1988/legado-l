@@ -84,6 +84,8 @@
     <string name="read_statistics_tap_hour">点击柱子查看时段明细</string>
     <string name="read_statistics_expand_rank_books">书籍列表 · 展开</string>
     <string name="read_statistics_collapse_rank_books">书籍列表 · 收起</string>
+    <string name="read_statistics_expand_trend_books">趋势书籍 · 展开</string>
+    <string name="read_statistics_collapse_trend_books">趋势书籍 · 收起</string>
     <string name="read_statistics_expand_day_books">当日书籍 · 展开</string>
     <string name="read_statistics_collapse_day_books">当日书籍 · 收起</string>
     <string name="read_statistics_day_accessibility">%1$s，阅读%2$s</string>

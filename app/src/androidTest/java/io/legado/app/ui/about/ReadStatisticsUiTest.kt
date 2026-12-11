@@ -114,7 +114,6 @@ class ReadStatisticsUiTest {
                 // 未选中时不显示提示文字，也不显示时段详情面板
                 assertFalse(activity.findViewById<View>(R.id.hour_details).isVisible)
                 assertFalse(activity.findViewById<View>(R.id.previous_hour).isVisible)
-                assertFalse(activity.findViewById<View>(R.id.toggle_hour_books).isVisible)
                 val chart = activity.findViewById<ReadStatisticsChartView>(R.id.chart)
                 assertTrue(chart.bars.isNotEmpty())
                 chart.selectedIndex = 0
@@ -122,10 +121,9 @@ class ReadStatisticsUiTest {
                 assertTrue(activity.findViewById<View>(R.id.hour_details).isVisible)
                 assertTrue(activity.findViewById<TextView>(R.id.tv_selected_hour).text.contains("·"))
                 assertTrue(activity.findViewById<View>(R.id.previous_hour).isVisible)
-                assertTrue(activity.findViewById<View>(R.id.toggle_hour_books).isVisible)
-                assertFalse(activity.findViewById<View>(R.id.hour_books).isVisible)
-                activity.findViewById<View>(R.id.toggle_hour_books).performClick()
+                // 选中时段后直接显示该时段的书籍列表，无需把手
                 assertTrue(activity.findViewById<View>(R.id.hour_books).isVisible)
+                assertTrue(activity.findViewById<LinearLayout>(R.id.hour_books).childCount >= 1)
             }
             scenario.onActivity { activity ->
                 activity.findViewById<View>(R.id.tab_all).performClick()
@@ -155,8 +153,7 @@ class ReadStatisticsUiTest {
                 assertFalse(activity.findViewById<View>(R.id.day_rank_header).isVisible)
                 assertTrue(activity.findViewById<TextView>(R.id.tv_selected_day).text.startsWith("${today.monthValue}月"))
                 assertTrue(activity.findViewById<TextView>(R.id.tv_selected_day).text.contains("字"))
-                assertFalse(activity.findViewById<View>(R.id.day_books).isVisible)
-                activity.findViewById<View>(R.id.toggle_day_books).performClick()
+                // 选中日期后直接显示当天书籍列表，无需把手
                 assertTrue(activity.findViewById<View>(R.id.day_books).isVisible)
                 assertTrue(activity.findViewById<LinearLayout>(R.id.day_books).childCount >= 2)
             }
@@ -174,11 +171,6 @@ class ReadStatisticsUiTest {
             instrumentation.waitForIdleSync()
             val searchMonitor = instrumentation.addMonitor(SearchActivity::class.java.name, null, false)
             try {
-                scenario.onActivity { activity ->
-                    if (!activity.findViewById<View>(R.id.day_books).isVisible) {
-                        activity.findViewById<View>(R.id.toggle_day_books).performClick()
-                    }
-                }
                 await(scenario) { (it.findViewById<LinearLayout>(R.id.day_books)?.childCount ?: 0) >= 2 }
                 scenario.onActivity { activity -> clickDailyBook(activity, removedName) }
                 val search = searchMonitor.waitForActivityWithTimeout(5000)

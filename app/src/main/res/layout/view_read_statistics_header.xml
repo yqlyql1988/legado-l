@@ -490,6 +490,30 @@
                     app:tint="@color/read_statistics_nav_tint" />
             </LinearLayout>
 
+            <FrameLayout
+                android:id="@+id/toggle_trend_books"
+                android:layout_width="match_parent"
+                android:layout_height="24dp"
+                android:clickable="true"
+                android:contentDescription="@string/read_statistics_collapse_trend_books"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless">
+
+                <View
+                    android:layout_width="44dp"
+                    android:layout_height="4dp"
+                    android:layout_gravity="center"
+                    android:alpha="0.5"
+                    android:background="@drawable/bg_review_drag_handle" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:id="@+id/trend_books"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone" />
+
             <LinearLayout
                 android:id="@+id/hour_details"
                 android:layout_width="match_parent"
@@ -554,7 +578,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="24dp"
                     android:clickable="true"
-                    android:contentDescription="@string/read_statistics_expand_hour_books"
+                    android:contentDescription="@string/read_statistics_collapse_hour_books"
                     android:focusable="true"
                     android:foreground="?attr/selectableItemBackgroundBorderless">
 
@@ -663,7 +687,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="24dp"
                     android:clickable="true"
-                    android:contentDescription="@string/read_statistics_expand_day_books"
+                    android:contentDescription="@string/read_statistics_collapse_day_books"
                     android:focusable="true"
                     android:foreground="?attr/selectableItemBackgroundBorderless">
 
