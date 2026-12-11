@@ -691,7 +691,12 @@ internal class ReadStatisticsPanel(
         trendBarCount = bars.size
         header.chart.bars = bars
         header.chart.onBarSelected = { index ->
-            selectedTrend = if (selectedTrend == index) -1 else index
+            if (selectedTrend == index) {
+                selectedTrend = -1
+            } else {
+                selectedTrend = index
+                trendBooksExpanded = true
+            }
             renderChart(summary)
         }
         header.chart.selectedIndex = selectedTrend
@@ -750,6 +755,7 @@ internal class ReadStatisticsPanel(
         val summary = lastSummary ?: return
         if (trendBarCount <= 0) return
         selectedTrend = (selectedTrend.coerceAtLeast(0) + offset).coerceIn(0, trendBarCount - 1)
+        trendBooksExpanded = true
         renderChart(summary)
     }
 
@@ -762,6 +768,7 @@ internal class ReadStatisticsPanel(
         month = target.monthValue
         day = target.dayOfMonth
         selectedDay = target.toString()
+        dayBooksExpanded = true
         render()
     }
 
@@ -787,7 +794,12 @@ internal class ReadStatisticsPanel(
             chart.bars = buckets.map { ReadStatisticsBar(it.startHour.toString().padStart(2, '0'), it.duration) }
             chart.onBarSelected = { value ->
                 val hour = buckets[value].startHour
-                selectedHour = if (selectedHour == hour) -1 else hour
+                if (selectedHour == hour) {
+                    selectedHour = -1
+                } else {
+                    selectedHour = hour
+                    hourBooksExpanded = true
+                }
                 renderHourly()
             }
             chart.selectedIndex = if (selected == null) -1 else (selectedHour / interval)
@@ -851,6 +863,7 @@ internal class ReadStatisticsPanel(
         if (hourly.buckets.isEmpty()) return
         val interval = AppConfig.readStatisticsIntervalHours
         selectedHour = ((selectedHour / interval + offset).coerceIn(hourly.buckets.indices)) * interval
+        hourBooksExpanded = true
         renderHourly()
     }
 
@@ -938,7 +951,12 @@ internal class ReadStatisticsPanel(
                 background = rounded(ColorUtils.blendColors(activity.backgroundColor, activity.accentColor, strength), key == selectedDay)
                 contentDescription = activity.getString(R.string.read_statistics_day_accessibility, key, duration(elapsed))
                 setOnClickListener {
-                    selectedDay = key.takeUnless { it == selectedDay }
+                    if (selectedDay == key) {
+                        selectedDay = null
+                    } else {
+                        selectedDay = key
+                        dayBooksExpanded = true
+                    }
                     renderCalendar(summary)
                 }
             }, 44)
