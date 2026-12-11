@@ -42,6 +42,7 @@ class ReadStatisticsUiTest {
     private val removedName = "移出书架 $id"
     private val today = LocalDate.now()
     private val originalSimple = AppConfig.readRecordSimpleLayout
+    private val originalFixed = AppConfig.readRecordFixedCard
     private val originalQualifiedOnly = AppConfig.readStatisticsQualifiedOnly
     private val minimumKeys = listOf("readStatisticsDayMinimum", "readStatisticsMonthMinimum",
         "readStatisticsYearMinimum", "readStatisticsAllMinimum")
@@ -74,6 +75,7 @@ class ReadStatisticsUiTest {
     @After fun after() {
         AppConfig.readStatisticsQualifiedOnly = originalQualifiedOnly
         AppConfig.readRecordSimpleLayout = originalSimple
+        AppConfig.readRecordFixedCard = originalFixed
         context.defaultSharedPreferences.edit().apply {
             originalMinimums.forEach { (key, value) -> putLong(key, value) }
         }.commit()
@@ -84,24 +86,37 @@ class ReadStatisticsUiTest {
         appDb.bookSourceDao.delete(source)
     }
 
-    /** 阅读记录页保留顶部搜索，书籍列表默认折叠，搜索时自动展开。 */
-    @Test fun recordListStartsCollapsedAndSearchExpandsIt() {
-        ActivityScenario.launch<ReadRecordActivity>(Intent(context, ReadRecordActivity::class.java)).use { scenario ->
-            await(scenario) { it.findViewById<RecyclerView>(R.id.recycler_view).adapter?.itemCount == 2 }
-            scenario.onActivity { activity ->
-                val search = activity.findViewById<SearchView>(R.id.search_view)
-                assertNotNull(search)
-                search.isIconified = false
-                search.setQuery(id, false)
-            }
-            await(scenario) {
-                it.findViewById<RecyclerView>(R.id.recycler_view).adapter?.itemCount == 4
-            }
-            scenario.onActivity { activity ->
-                assertTrue(activity.findViewById<TextView>(R.id.tv_list_count).text.contains("2"))
-                assertEquals(4, activity.findViewById<RecyclerView>(R.id.recycler_view).adapter?.itemCount)
-                assertFalse(activity.findViewById<View>(R.id.tv_list_empty).isVisible)
-            }
+    /** 原有简洁／增强阅读卡片保留，点击卡片进入独立阅读统计页。 */
+    @Test fun bothRecordLayoutsKeepTopSearchAndOpenStatistics() {
+        for ((simple, fixed) in listOf(true to true, false to true, false to false)) {
+            AppConfig.readRecordSimpleLayout = simple
+            AppConfig.readRecordFixedCard = fixed
+            val monitor = instrumentation.addMonitor(ReadStatisticsActivity::class.java.name, null, false)
+            try {
+                ActivityScenario.launch<ReadRecordActivity>(Intent(context, ReadRecordActivity::class.java)).use { scenario ->
+                    await(scenario) { it.findViewById<TextView>(R.id.tv_year_duration)?.text?.contains("今年已记录") == true }
+                    scenario.onActivity { activity ->
+                        val search = activity.findViewById<SearchView>(R.id.search_view)
+                        assertNotNull(search)
+                        assertSame(search, activity.findViewById<View>(R.id.title_bar).findViewById(R.id.search_view))
+                        search.isIconified = false
+                        search.setQuery(id, false)
+                    }
+                    await(scenario) {
+                        it.findViewById<RecyclerView>(R.id.recycler_view).adapter?.itemCount ==
+                            if (!simple && !fixed) 3 else 2
+                    }
+                    scenario.onActivity { activity ->
+                        val entry = if (simple) activity.findViewById<View>(R.id.compact_summary)
+                            else activity.findViewById(R.id.enhanced_summary)
+                        assertTrue(entry.isClickable)
+                        entry.performClick()
+                    }
+                    val stats = monitor.waitForActivityWithTimeout(5000)
+                    assertNotNull("Statistics entry must open its own activity", stats)
+                    instrumentation.runOnMainSync { stats.finish() }
+                }
+            } finally { instrumentation.removeMonitor(monitor) }
         }
     }
 
