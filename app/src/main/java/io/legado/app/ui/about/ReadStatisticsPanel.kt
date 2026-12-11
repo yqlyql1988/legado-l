@@ -83,6 +83,9 @@ internal class ReadStatisticsPanel(
         private set
     var bookshelf: Map<Pair<String, String>, Book> = emptyMap()
         private set
+    /** 当前周期的全部书籍（不受达标门槛过滤），按周期阅读时长降序。 */
+    val currentAllBooks: List<ReadRecordShow>
+        get() = allSummary?.books.orEmpty()
 
     private var singleBookName: String? = null
     private var singleBookAuthor = ""
