@@ -12,7 +12,7 @@ import androidx.recyclerview.widget.RecyclerView
 import io.legado.app.R
 
 @Suppress("MemberVisibilityCanBePrivate", "unused")
-open class FastScrollRecyclerView : RecyclerView {
+class FastScrollRecyclerView : RecyclerView {
 
     private lateinit var mFastScroller: FastScroller
 

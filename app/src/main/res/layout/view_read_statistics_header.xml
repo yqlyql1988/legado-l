@@ -507,10 +507,10 @@
                     android:background="@drawable/bg_review_drag_handle" />
             </FrameLayout>
 
-            <io.legado.app.ui.widget.recycler.scroller.FastScrollScrollView
+            <ScrollView
                 android:id="@+id/trend_books_scroll"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="220dp"
                 android:fadeScrollbars="false"
                 android:fillViewport="false"
                 android:overScrollMode="ifContentScrolls"
@@ -525,7 +525,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical" />
-            </io.legado.app.ui.widget.recycler.scroller.FastScrollScrollView>
+            </ScrollView>
 
             <LinearLayout
                 android:id="@+id/hour_details"
@@ -603,10 +603,10 @@
                         android:background="@drawable/bg_review_drag_handle" />
                 </FrameLayout>
 
-                <io.legado.app.ui.widget.recycler.scroller.FastScrollScrollView
+                <ScrollView
                     android:id="@+id/hour_books_scroll"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                    android:layout_height="220dp"
                     android:fadeScrollbars="false"
                     android:fillViewport="false"
                     android:overScrollMode="ifContentScrolls"
@@ -621,7 +621,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical" />
-                </io.legado.app.ui.widget.recycler.scroller.FastScrollScrollView>
+                </ScrollView>
             </LinearLayout>
 
             <LinearLayout
@@ -725,10 +725,10 @@
                         android:background="@drawable/bg_review_drag_handle" />
                 </FrameLayout>
 
-                <io.legado.app.ui.widget.recycler.scroller.FastScrollScrollView
+                <ScrollView
                     android:id="@+id/day_books_scroll"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                    android:layout_height="220dp"
                     android:fadeScrollbars="false"
                     android:fillViewport="false"
                     android:overScrollMode="ifContentScrolls"
@@ -743,7 +743,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical" />
-                </io.legado.app.ui.widget.recycler.scroller.FastScrollScrollView>
+                </ScrollView>
             </LinearLayout>
         </LinearLayout>
     </androidx.cardview.widget.CardView>

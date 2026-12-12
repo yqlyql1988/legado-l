@@ -11,12 +11,10 @@ import android.text.style.RelativeSizeSpan
 import android.view.Menu
 import android.view.MenuItem
 import android.view.ViewGroup
-import android.widget.Space
 import android.widget.ImageView
 import androidx.appcompat.widget.SearchView
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
-import androidx.viewbinding.ViewBinding
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.base.adapter.ItemViewHolder
@@ -174,20 +172,7 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
         }
         if (!AppConfig.readRecordFixedCard && !AppConfig.readRecordSimpleLayout) {
             (binding.enhancedSummary.root.parent as ViewGroup).removeView(binding.enhancedSummary.root)
-            binding.content.addView(binding.enhancedSummary.root, 0)
-            // Keep the historical adapter item count and position contract for
-            // callers while the visible card now lives above the book list.
-            adapter.addHeaderView {
-                object : ViewBinding {
-                    private val spacer = Space(this@ReadRecordActivity).apply {
-                        layoutParams = ViewGroup.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT, 0,
-                        )
-                    }
-
-                    override fun getRoot() = spacer
-                }
-            }
+            adapter.addHeaderView { binding.enhancedSummary }
         }
         binding.recyclerView.adapter = adapter
         binding.recyclerView.applyNavigationBarPadding()
