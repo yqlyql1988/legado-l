@@ -67,15 +67,23 @@
                 android:textColor="@color/secondaryText"
                 android:textSize="12sp" />
 
-            <TextView
-                android:id="@+id/tv_reading_time"
+            <HorizontalScrollView
+                android:id="@+id/reading_time_scroll"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="5dp"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textColor="@color/primaryText"
-                android:textSize="12sp" />
+                android:fillViewport="true"
+                android:overScrollMode="never"
+                android:scrollbars="none">
+
+                <TextView
+                    android:id="@+id/tv_reading_time"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:textColor="@color/primaryText"
+                    android:textSize="12sp" />
+            </HorizontalScrollView>
 
             <ProgressBar
                 android:id="@+id/progress"

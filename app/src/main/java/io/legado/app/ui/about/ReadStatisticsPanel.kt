@@ -1067,7 +1067,8 @@ internal class ReadStatisticsPanel(
         row.divider.isVisible = index > 0
         row.tvBookName.text = item.bookName
         row.tvAuthor.text = item.displayAuthor.ifBlank { activity.getString(R.string.read_record_no_author) }
-        // 排行指标保持一行小字，放不下时省略，不再折行拆开“小时”“万字”
+        // 排行指标保持一行小字，放不下时可左右滑动查看；复用列表项时回到起始位置
+        row.readingTimeScroll.scrollTo(0, 0)
         row.tvReadingTime.text = if (bookSpeed > 0L) {
             activity.getString(R.string.read_statistics_book_metrics_speed,
                 duration(item.readTime), wordCount(item.readWords), speed(bookSpeed))
