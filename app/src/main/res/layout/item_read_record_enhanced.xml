@@ -18,50 +18,74 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <TextView
-        android:id="@+id/tv_book_name"
+    <HorizontalScrollView
+        android:id="@+id/book_name_scroll"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="12dp"
         android:layout_marginEnd="4dp"
-        android:textColor="@color/primaryText"
-        android:textSize="17sp"
-        android:textStyle="bold"
-        android:maxLines="2"
-        android:ellipsize="end"
+        android:fillViewport="true"
+        android:overScrollMode="never"
+        android:scrollbars="none"
         app:layout_constraintStart_toEndOf="@id/iv_cover"
         app:layout_constraintEnd_toStartOf="@id/iv_remove"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintTop_toTopOf="parent">
 
-    <TextView
-        android:id="@+id/tv_author"
+        <TextView
+            android:id="@+id/tv_book_name"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:textColor="@color/primaryText"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+    </HorizontalScrollView>
+
+    <HorizontalScrollView
+        android:id="@+id/author_scroll"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
         android:layout_marginEnd="8dp"
-        android:textColor="@color/secondaryText"
-        android:textSize="13sp"
-        android:maxLines="1"
-        android:ellipsize="end"
-        app:layout_constraintStart_toStartOf="@id/tv_book_name"
+        android:fillViewport="true"
+        android:overScrollMode="never"
+        android:scrollbars="none"
+        app:layout_constraintStart_toStartOf="@id/book_name_scroll"
         app:layout_constraintEnd_toStartOf="@id/tv_reading_time"
-        app:layout_constraintTop_toBottomOf="@id/tv_book_name" />
+        app:layout_constraintTop_toBottomOf="@id/book_name_scroll">
 
-    <TextView
-        android:id="@+id/tv_chapter"
+        <TextView
+            android:id="@+id/tv_author"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:textColor="@color/secondaryText"
+            android:textSize="13sp" />
+    </HorizontalScrollView>
+
+    <HorizontalScrollView
+        android:id="@+id/chapter_scroll"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
         android:layout_marginEnd="8dp"
-        android:textColor="@color/secondaryText"
-        android:textSize="13sp"
-        android:maxLines="2"
-        android:ellipsize="end"
-        app:layout_constraintStart_toStartOf="@id/tv_book_name"
+        android:fillViewport="true"
+        android:overScrollMode="never"
+        android:scrollbars="none"
+        app:layout_constraintStart_toStartOf="@id/book_name_scroll"
         app:layout_constraintEnd_toStartOf="@id/tv_last_read_time"
-        app:layout_constraintTop_toBottomOf="@id/tv_author"
+        app:layout_constraintTop_toBottomOf="@id/author_scroll"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintVertical_bias="0" />
+        app:layout_constraintVertical_bias="0">
+
+        <TextView
+            android:id="@+id/tv_chapter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:textColor="@color/secondaryText"
+            android:textSize="13sp" />
+    </HorizontalScrollView>
 
     <TextView
         android:id="@+id/tv_reading_time"

@@ -311,8 +311,11 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
             binding.compact.root.isVisible = AppConfig.readRecordSimpleLayout
             binding.enhanced.root.isVisible = !AppConfig.readRecordSimpleLayout
             binding.compact.apply {
+                // 书籍名和作者改为单行横向滚动，复用列表项时回到起始位置
+                bookNameScroll.scrollTo(0, 0)
+                authorScroll.scrollTo(0, 0)
                 tvBookName.text = item.bookName
-                tvAuthor.isVisible = true
+                authorScroll.isVisible = true
                 tvAuthor.text = context.getString(R.string.author_show, author)
                 tvReadingTime.text = formatDuring(item.readTime, AppConfig.readRecordUseDays, AppConfig.readRecordShowSeconds)
                 if (item.lastRead > 0) {
@@ -323,6 +326,10 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
             }
             if (!AppConfig.readRecordSimpleLayout) {
                 binding.enhanced.apply {
+                    // 书名、作者和章节都改为单行横向滚动，长文本可左右拖动查看
+                    bookNameScroll.scrollTo(0, 0)
+                    authorScroll.scrollTo(0, 0)
+                    chapterScroll.scrollTo(0, 0)
                     tvBookName.text = item.bookName
                     tvAuthor.text = author
                     tvChapter.text = booksByIdentity[item.bookName to item.author]?.durChapterTitle
