@@ -507,21 +507,12 @@
                     android:background="@drawable/bg_review_drag_handle" />
             </FrameLayout>
 
-            <ScrollView
-                android:id="@+id/trend_books_scroll"
+            <LinearLayout
+                android:id="@+id/trend_books"
                 android:layout_width="match_parent"
-                android:layout_height="220dp"
-                android:fillViewport="false"
-                android:overScrollMode="ifContentScrolls"
-                android:scrollbars="none"
-                android:visibility="gone">
-
-                <LinearLayout
-                    android:id="@+id/trend_books"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical" />
-            </ScrollView>
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone" />
 
             <LinearLayout
                 android:id="@+id/hour_details"
@@ -599,21 +590,12 @@
                         android:background="@drawable/bg_review_drag_handle" />
                 </FrameLayout>
 
-                <ScrollView
-                    android:id="@+id/hour_books_scroll"
+                <LinearLayout
+                    android:id="@+id/hour_books"
                     android:layout_width="match_parent"
-                    android:layout_height="220dp"
-                    android:fillViewport="false"
-                    android:overScrollMode="ifContentScrolls"
-                    android:scrollbars="none"
-                    android:visibility="gone">
-
-                    <LinearLayout
-                        android:id="@+id/hour_books"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical" />
-                </ScrollView>
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone" />
             </LinearLayout>
 
             <LinearLayout
@@ -717,21 +699,12 @@
                         android:background="@drawable/bg_review_drag_handle" />
                 </FrameLayout>
 
-                <ScrollView
-                    android:id="@+id/day_books_scroll"
+                <LinearLayout
+                    android:id="@+id/day_books"
                     android:layout_width="match_parent"
-                    android:layout_height="220dp"
-                    android:fillViewport="false"
-                    android:overScrollMode="ifContentScrolls"
-                    android:scrollbars="none"
-                    android:visibility="gone">
-
-                    <LinearLayout
-                        android:id="@+id/day_books"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical" />
-                </ScrollView>
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone" />
             </LinearLayout>
         </LinearLayout>
     </androidx.cardview.widget.CardView>

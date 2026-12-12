@@ -40,7 +40,7 @@ class ReadStatisticsActivity : BaseActivity<ActivityReadStatisticsBinding>() {
             }
 
             override fun scrollToTop() {
-                binding.recyclerView.scrollToPosition(0)
+                binding.scrollView.scrollTo(0, 0)
             }
         })
     }

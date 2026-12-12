@@ -107,6 +107,7 @@ internal class ReadStatisticsPanel(
     private var lastSummary: ReadStatisticsSummary? = null
     private var allSummary: ReadStatisticsSummary? = null
     private var trendBarCount = 0
+    private var chartUsesHours = true
     private var dataJob: Job? = null
 
     private val contentPrimary get() = activity.getCompatColor(R.color.primaryText)
@@ -609,6 +610,7 @@ internal class ReadStatisticsPanel(
             tvRankTitle.setText(rankTitle)
             tvRankScope.text = scopeCount(visibleBooks.size)
             val hours = showHours || period == ReadStatisticsPeriod.DAY
+            chartUsesHours = hours
             graphTabs.isVisible = period != ReadStatisticsPeriod.DAY
             graphTrend.setText(if (period == ReadStatisticsPeriod.MONTH) R.string.read_statistics_calendar
                 else R.string.read_statistics_trend)
@@ -635,10 +637,7 @@ internal class ReadStatisticsPanel(
         header.selectedTrendPanel.isVisible = false
         header.selectedDayPanel.isVisible = false
         header.hourDetails.isVisible = false
-        header.trendBooksScroll.isVisible = false
         header.trendBooks.isVisible = false
-        header.hourBooksScroll.isVisible = false
-        header.dayBooksScroll.isVisible = false
         if (showHours || period == ReadStatisticsPeriod.DAY) {
             hourly = snapshot.hourlySummary(period, year, month, if (qualifiedOnly) minimum else 0, day,
                 AppConfig.readStatisticsIntervalHours)
@@ -708,7 +707,10 @@ internal class ReadStatisticsPanel(
         header.chart.bars = bars
         val trendPeriod = period
         header.chart.onBarSelected = { index ->
-            if (period == trendPeriod && period != ReadStatisticsPeriod.DAY && !showHours) {
+            if (chartUsesHours || period == ReadStatisticsPeriod.DAY) {
+                showHours = true
+                render()
+            } else if (period == trendPeriod && !showHours) {
                 if (selectedTrend == index) {
                     selectedTrend = -1
                 } else {
@@ -716,9 +718,6 @@ internal class ReadStatisticsPanel(
                     trendBooksExpanded = true
                 }
                 renderChart(summary)
-            } else if (period == ReadStatisticsPeriod.DAY || showHours) {
-                showHours = true
-                render()
             }
         }
         header.chart.selectedIndex = selectedTrend
@@ -727,7 +726,6 @@ internal class ReadStatisticsPanel(
             selectedTrendPanel.isVisible = selected != null
             toggleTrendBooks.isVisible = selected != null
             // 选中趋势柱后默认展开该期间书籍列表，点把手可收起
-            trendBooksScroll.isVisible = selected != null && trendBooksExpanded
             trendBooks.isVisible = selected != null && trendBooksExpanded
             if (selected != null) {
                 val bar = bars[selected]
@@ -763,7 +761,6 @@ internal class ReadStatisticsPanel(
     private fun renderTrendBooks(prefix: String) {
         header.trendBooks.removeAllViews()
         val books = snapshot.booksForDatePrefix(prefix)
-        header.trendBooksScroll.isVisible = books.isNotEmpty()
         header.trendBooks.isVisible = books.isNotEmpty()
         if (books.isEmpty()) return
         books.forEachIndexed { index, record ->
@@ -822,15 +819,20 @@ internal class ReadStatisticsPanel(
             chart.bars = buckets.map { ReadStatisticsBar(it.startHour.toString().padStart(2, '0'), it.duration) }
             chart.onBarSelected = { value ->
                 // 日度柱图只允许留在时段分布，避免首次点击沿用趋势图状态。
-                showHours = true
-                val hour = buckets[value].startHour
-                if (selectedHour == hour) {
-                    selectedHour = -1
+                if (!chartUsesHours) {
+                    showHours = true
+                    render()
                 } else {
-                    selectedHour = hour
-                    hourBooksExpanded = true
+                    showHours = true
+                    val hour = buckets[value].startHour
+                    if (selectedHour == hour) {
+                        selectedHour = -1
+                    } else {
+                        selectedHour = hour
+                        hourBooksExpanded = true
+                    }
+                    renderHourly()
                 }
-                renderHourly()
             }
             chart.selectedIndex = if (selected == null) -1 else (selectedHour / interval)
             tvPeak.text = if (peak.duration > 0) activity.getString(
@@ -843,7 +845,6 @@ internal class ReadStatisticsPanel(
             hourDetails.isVisible = selected != null
             toggleHourBooks.isVisible = selected != null
             // 选中后默认展开该时段的书籍列表，点把手可收起
-            hourBooksScroll.isVisible = selected != null && hourBooksExpanded
             hourBooks.isVisible = selected != null && hourBooksExpanded
             if (selected == null) {
                 tvSelectedHour.text = ""
@@ -1008,7 +1009,6 @@ internal class ReadStatisticsPanel(
         header.dayRankHeader.isVisible = false
         header.toggleDayBooks.isVisible = day != null
         // 选中日期后默认展开当天书籍列表，点把手可收起
-        header.dayBooksScroll.isVisible = day != null && dayBooksExpanded
         header.dayBooks.isVisible = day != null && dayBooksExpanded
         if (day == null) {
             header.tvSelectedDay.text = ""
