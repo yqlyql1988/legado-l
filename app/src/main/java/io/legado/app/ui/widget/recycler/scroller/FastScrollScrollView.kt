@@ -43,13 +43,17 @@ class FastScrollScrollView @JvmOverloads constructor(
      * list instead of turning them into a page-level scrollbar.
      */
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-        if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) return
-        val viewport = rootView.height.takeIf { it > 0 }
-            ?: resources.displayMetrics.heightPixels
-        val maxHeight = (viewport - 96f * density).toInt().coerceAtLeast((160f * density).toInt())
-        if (measuredHeight > maxHeight) {
-            setMeasuredDimension(measuredWidth, maxHeight)
+        if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) {
+            val viewport = rootView.height.takeIf { it > 0 }
+                ?: resources.displayMetrics.heightPixels
+            val maxHeight = (viewport - 96f * density).toInt()
+                .coerceAtLeast((160f * density).toInt())
+            super.onMeasure(
+                widthMeasureSpec,
+                MeasureSpec.makeMeasureSpec(maxHeight, MeasureSpec.AT_MOST),
+            )
+        } else {
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
         }
     }
 
