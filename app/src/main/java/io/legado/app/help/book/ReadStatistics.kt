@@ -237,6 +237,10 @@ data class ReadStatisticsSummary(
     val wordDuration: Long = 0L,
     /** Per-book speed for the selected period, keyed by book identity. */
     val bookSpeeds: Map<Pair<String, String>, Long> = emptyMap(),
+    /** Per-day words for the same filtered detail set as [days]. */
+    val dayWords: Map<String, Long> = emptyMap(),
+    /** Per-day duration carrying word counters, the speed denominator for one day. */
+    val dayWordDurations: Map<String, Long> = emptyMap(),
 ) {
     val average: Long get() = if (days.isEmpty()) 0L else datedDuration / days.size
     val historyWords: Long get() = (words - datedWords).coerceAtLeast(0L)
@@ -273,6 +277,19 @@ data class ReadStatisticsSnapshot(
     /** Daily rankings use the day's complete records, independently of the month threshold. */
     fun booksForDay(date: String): List<ReadRecordShow> {
         val metrics = daily.filter { it.date == date }
+            .groupBy { it.bookName to it.author }
+            .mapValues { (_, rows) -> rows.sumOf { it.readTime } to rows.sumOf { it.readWords } }
+        return records.mapNotNull { record ->
+            metrics[record.bookName to record.author]?.takeIf { it.first > 0 }?.let {
+                record.copy(readTime = it.first, readWords = it.second)
+            }
+        }.sortedWith(compareByDescending<ReadRecordShow> { it.readTime }
+            .thenBy { it.bookName }.thenBy { it.author })
+    }
+
+    /** Books with reading time inside a date prefix such as "2026-" or "2026-11-". */
+    fun booksForDatePrefix(prefix: String): List<ReadRecordShow> {
+        val metrics = daily.filter { it.date.startsWith(prefix) }
             .groupBy { it.bookName to it.author }
             .mapValues { (_, rows) -> rows.sumOf { it.readTime } to rows.sumOf { it.readWords } }
         return records.mapNotNull { record ->
@@ -324,6 +341,9 @@ data class ReadStatisticsSnapshot(
             duration, dated, (duration - dated).coerceAtLeast(0),
             details.groupBy { it.date }.mapValues { (_, rows) -> rows.sumOf { it.readTime } },
             books, words, datedWords, wordDuration, bookSpeeds,
+            details.groupBy { it.date }.mapValues { (_, rows) -> rows.sumOf { it.readWords } },
+            details.filter { it.readWords > 0 }.groupBy { it.date }
+                .mapValues { (_, rows) -> rows.sumOf { it.readTime } },
         )
     }
 

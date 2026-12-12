@@ -7,6 +7,7 @@ import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.widget.SearchView
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -20,7 +21,6 @@ import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.ReadRecord
 import io.legado.app.data.entities.ReadRecordDaily
 import io.legado.app.help.book.BookHelp
-import io.legado.app.help.book.ReadStatisticsPeriod
 import io.legado.app.help.config.AppConfig
 import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.ui.book.search.SearchActivity
@@ -67,8 +67,8 @@ class ReadStatisticsUiTest {
             ReadRecord("statistics-ui", removedName, "另一作者", 1_800_000, System.currentTimeMillis()),
         )
         appDb.readRecordDao.insertDaily(
-            ReadRecordDaily("statistics-ui", name, book.author, today.toString(), 600_000),
-            ReadRecordDaily("statistics-ui", removedName, "另一作者", today.toString(), 300_000),
+            ReadRecordDaily("statistics-ui", name, book.author, today.toString(), 600_000, 0, 0, 12_000),
+            ReadRecordDaily("statistics-ui", removedName, "另一作者", today.toString(), 300_000, 0, 0, 6_000),
         )
     }
 
@@ -86,6 +86,7 @@ class ReadStatisticsUiTest {
         appDb.bookSourceDao.delete(source)
     }
 
+    /** 原有简洁／增强阅读卡片保留，点击卡片进入独立阅读统计页。 */
     @Test fun bothRecordLayoutsKeepTopSearchAndOpenStatistics() {
         for ((simple, fixed) in listOf(true to true, false to true, false to false)) {
             AppConfig.readRecordSimpleLayout = simple
@@ -119,30 +120,61 @@ class ReadStatisticsUiTest {
         }
     }
 
-    @Test fun tabsCalendarAndBothBookRoutesWork() {
+    /** 统计页默认不选中任何日期或时段，点击后才显示时长、字数和速度。 */
+    @Test fun statisticsSelectionDefaultsAndDetails() {
         ActivityScenario.launch<ReadStatisticsActivity>(Intent(context, ReadStatisticsActivity::class.java)).use { scenario ->
             await(scenario) { it.findViewById<TextView>(R.id.tv_duration)?.text?.isNotEmpty() == true }
             scenario.onActivity { activity ->
                 assertTrue(activity.findViewById<View>(R.id.tab_day).isSelected)
-                assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.hour_details).visibility)
+                // 未选中时不显示提示文字，也不显示时段详情面板
+                assertFalse(activity.findViewById<View>(R.id.hour_details).isVisible)
+                assertFalse(activity.findViewById<View>(R.id.previous_hour).isVisible)
+                val chart = activity.findViewById<ReadStatisticsChartView>(R.id.chart)
+                assertTrue(chart.bars.isNotEmpty())
+                chart.selectedIndex = 0
+                chart.performClick()
+                assertTrue(activity.findViewById<View>(R.id.hour_details).isVisible)
+                assertTrue(activity.findViewById<TextView>(R.id.tv_selected_hour).text.contains("·"))
+                assertTrue(activity.findViewById<View>(R.id.previous_hour).isVisible)
+                // 选中时段后直接显示该时段的书籍列表，无需把手
+                assertTrue(activity.findViewById<View>(R.id.hour_books).isVisible)
+                assertTrue(activity.findViewById<LinearLayout>(R.id.hour_books).childCount >= 1)
+            }
+            scenario.onActivity { activity ->
                 activity.findViewById<View>(R.id.tab_all).performClick()
-                assertTrue(activity.findViewById<TextView>(R.id.tv_history).visibility == View.VISIBLE)
+                assertEquals(View.VISIBLE, activity.findViewById<TextView>(R.id.tv_history).visibility)
+                // 排行列表默认显示，不再需要把手
+                assertTrue((activity.findViewById<RecyclerView>(R.id.recycler_view).adapter?.itemCount ?: 0) > 1)
+                assertFalse(activity.findViewById<View>(R.id.selected_trend_panel).isVisible)
                 activity.findViewById<View>(R.id.tab_year).performClick()
                 assertTrue(activity.findViewById<TextView>(R.id.tv_period).text.contains(today.year.toString()))
+                val chart = activity.findViewById<ReadStatisticsChartView>(R.id.chart)
+                chart.selectedIndex = 0
+                chart.performClick()
+                assertTrue(activity.findViewById<View>(R.id.selected_trend_panel).isVisible)
+                assertTrue(activity.findViewById<TextView>(R.id.tv_selected_trend).text.contains("·"))
                 activity.findViewById<View>(R.id.tab_month).performClick()
-                activity.findViewById<View>(R.id.graph_trend).performClick()
+                assertFalse(activity.findViewById<View>(R.id.selected_trend_panel).isVisible)
+            }
+            scenario.onActivity { activity ->
                 val grid = activity.findViewById<GridLayout>(R.id.calendar_grid)
                 val day = (0 until grid.childCount).map { grid.getChildAt(it) }.first {
                     it.contentDescription?.startsWith(today.toString()) == true
                 }
                 assertFalse(day.isSelected)
+                assertTrue(activity.findViewById<TextView>(R.id.tv_calendar_peak).text.startsWith("阅读最多"))
                 day.performClick()
-                assertTrue(activity.findViewById<TextView>(R.id.tv_selected_day).text.startsWith(today.toString()))
+                assertTrue(activity.findViewById<View>(R.id.selected_day_panel).isVisible)
+                assertFalse(activity.findViewById<View>(R.id.day_rank_header).isVisible)
+                assertTrue(activity.findViewById<TextView>(R.id.tv_selected_day).text.startsWith("${today.monthValue}月"))
+                assertTrue(activity.findViewById<TextView>(R.id.tv_selected_day).text.contains("字"))
+                // 选中日期后直接显示当天书籍列表，无需把手
+                assertTrue(activity.findViewById<View>(R.id.day_books).isVisible)
                 assertTrue(activity.findViewById<LinearLayout>(R.id.day_books).childCount >= 2)
             }
             scenario.recreate()
             await(scenario) {
-                it.findViewById<TextView>(R.id.tv_selected_day)?.text?.startsWith(today.toString()) == true
+                it.findViewById<TextView>(R.id.tv_selected_day)?.text?.startsWith("${today.monthValue}月") == true
             }
             val monitor = instrumentation.addMonitor(ReadBookActivity::class.java.name, null, false)
             try {
