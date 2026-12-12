@@ -510,7 +510,7 @@
             <io.legado.app.ui.widget.recycler.scroller.FastScrollScrollView
                 android:id="@+id/trend_books_scroll"
                 android:layout_width="match_parent"
-                android:layout_height="220dp"
+                android:layout_height="wrap_content"
                 android:fadeScrollbars="false"
                 android:fillViewport="false"
                 android:overScrollMode="ifContentScrolls"
@@ -606,7 +606,7 @@
                 <io.legado.app.ui.widget.recycler.scroller.FastScrollScrollView
                     android:id="@+id/hour_books_scroll"
                     android:layout_width="match_parent"
-                    android:layout_height="220dp"
+                    android:layout_height="wrap_content"
                     android:fadeScrollbars="false"
                     android:fillViewport="false"
                     android:overScrollMode="ifContentScrolls"
@@ -728,7 +728,7 @@
                 <io.legado.app.ui.widget.recycler.scroller.FastScrollScrollView
                     android:id="@+id/day_books_scroll"
                     android:layout_width="match_parent"
-                    android:layout_height="220dp"
+                    android:layout_height="wrap_content"
                     android:fadeScrollbars="false"
                     android:fillViewport="false"
                     android:overScrollMode="ifContentScrolls"

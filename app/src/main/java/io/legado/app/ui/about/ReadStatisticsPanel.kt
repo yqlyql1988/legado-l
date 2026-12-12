@@ -631,6 +631,10 @@ internal class ReadStatisticsPanel(
         header.selectedTrendPanel.isVisible = false
         header.selectedDayPanel.isVisible = false
         header.hourDetails.isVisible = false
+        // Only the currently selected detail may expose its drag handle.
+        header.toggleTrendBooks.isVisible = false
+        header.toggleDayBooks.isVisible = false
+        header.toggleHourBooks.isVisible = false
         header.trendBooksScroll.isVisible = false
         header.trendBooks.isVisible = false
         header.hourBooksScroll.isVisible = false
