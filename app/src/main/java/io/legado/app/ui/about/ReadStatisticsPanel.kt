@@ -494,6 +494,10 @@ internal class ReadStatisticsPanel(
     }
 
     private fun render() {
+        // Drop the previous chart callback before rebuilding the chart. A tap
+        // arriving during a period switch must never use the old trend handler
+        // on the daily hourly chart.
+        header.chart.onBarSelected = null
         val minimum = statisticsMinimum()
         val all = snapshot.summary(period, year, month, day = day)
         val qualifiedOnly = qualifiedOnly()
@@ -702,13 +706,9 @@ internal class ReadStatisticsPanel(
         }
         trendBarCount = bars.size
         header.chart.bars = bars
+        val trendPeriod = period
         header.chart.onBarSelected = { index ->
-            if (period == ReadStatisticsPeriod.DAY) {
-                // A callback retained by the chart during a period switch must
-                // never bring the daily page back to a monthly trend.
-                showHours = true
-                render()
-            } else {
+            if (period == trendPeriod && period != ReadStatisticsPeriod.DAY && !showHours) {
                 if (selectedTrend == index) {
                     selectedTrend = -1
                 } else {
@@ -716,6 +716,9 @@ internal class ReadStatisticsPanel(
                     trendBooksExpanded = true
                 }
                 renderChart(summary)
+            } else if (period == ReadStatisticsPeriod.DAY || showHours) {
+                showHours = true
+                render()
             }
         }
         header.chart.selectedIndex = selectedTrend

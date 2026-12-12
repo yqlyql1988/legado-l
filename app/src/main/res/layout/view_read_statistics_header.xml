@@ -517,7 +517,7 @@
                 android:scrollbarDefaultDelayBeforeFade="0"
                 android:scrollbarFadeDuration="0"
                 android:scrollbarStyle="insideOverlay"
-                android:scrollbars="vertical"
+                android:scrollbars="none"
                 android:visibility="gone">
 
                 <LinearLayout
@@ -613,7 +613,7 @@
                     android:scrollbarDefaultDelayBeforeFade="0"
                     android:scrollbarFadeDuration="0"
                     android:scrollbarStyle="insideOverlay"
-                    android:scrollbars="vertical"
+                    android:scrollbars="none"
                     android:visibility="gone">
 
                     <LinearLayout
@@ -735,7 +735,7 @@
                     android:scrollbarDefaultDelayBeforeFade="0"
                     android:scrollbarFadeDuration="0"
                     android:scrollbarStyle="insideOverlay"
-                    android:scrollbars="vertical"
+                    android:scrollbars="none"
                     android:visibility="gone">
 
                     <LinearLayout
