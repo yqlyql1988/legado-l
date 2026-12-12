@@ -1067,14 +1067,14 @@ internal class ReadStatisticsPanel(
         row.divider.isVisible = index > 0
         row.tvBookName.text = item.bookName
         row.tvAuthor.text = item.displayAuthor.ifBlank { activity.getString(R.string.read_record_no_author) }
-        val metrics = if (bookSpeed > 0L) {
+        // 排行指标保持一行小字，放不下时省略，不再折行拆开“小时”“万字”
+        row.tvReadingTime.text = if (bookSpeed > 0L) {
             activity.getString(R.string.read_statistics_book_metrics_speed,
                 duration(item.readTime), wordCount(item.readWords), speed(bookSpeed))
         } else {
-            activity.getString(R.string.read_statistics_book_metrics, duration(item.readTime), wordCount(item.readWords))
+            activity.getString(R.string.read_statistics_book_metrics,
+                duration(item.readTime), wordCount(item.readWords))
         }
-        row.tvReadingTime.text = metrics
-        row.tvReadingTime.contentDescription = metrics
         row.progress.progress = (1000.0 * item.readTime / maximum.coerceAtLeast(1)).toInt()
         row.progress.progressTintList = ColorStateList.valueOf(activity.accentColor)
         activity.loadReadRecordCover(row.ivCover, item, bookshelf[item.bookName to item.author])
