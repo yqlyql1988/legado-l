@@ -326,10 +326,11 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
             }
             if (!AppConfig.readRecordSimpleLayout) {
                 binding.enhanced.apply {
-                    // 书名、作者和章节都改为单行横向滚动，长文本可左右拖动查看
+                    // 书名、作者、章节和阅读时长都改为单行横向滚动，长文本可左右拖动查看
                     bookNameScroll.scrollTo(0, 0)
                     authorScroll.scrollTo(0, 0)
                     chapterScroll.scrollTo(0, 0)
+                    readingTimeScroll.scrollTo(0, 0)
                     tvBookName.text = item.bookName
                     tvAuthor.text = author
                     tvChapter.text = booksByIdentity[item.bookName to item.author]?.durChapterTitle
@@ -338,6 +339,7 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
                         ?: getString(R.string.read_record_no_chapter)
                     tvReadingTime.text = formatDuring(item.readTime, AppConfig.readRecordUseDays, AppConfig.readRecordShowSeconds)
                     tvLastReadTime.text = if (item.lastRead > 0) dateFormat.format(item.lastRead) else ""
+                    ivCover.contentDescription = item.bookName
                     loadCover(ivCover, item)
                 }
             }
@@ -345,19 +347,20 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
 
         override fun registerListener(holder: ItemViewHolder, binding: ItemReadRecordDisplayBinding) {
             binding.apply {
-                root.setOnClickListener {
-                    val item = getItemByLayoutPosition(holder.layoutPosition) ?: return@setOnClickListener
-                    openRecordedBook(item)
+                fun currentRecord() = getItemByLayoutPosition(holder.layoutPosition)
+                compact.root.setOnClickListener {
+                    currentRecord()?.let { openRecordedBook(it) }
                 }
                 compact.tvRemove.setOnClickListener {
-                    getItemByLayoutPosition(holder.layoutPosition)?.let { item ->
-                        sureDelAlert(item)
-                    }
+                    currentRecord()?.let { sureDelAlert(it) }
                 }
-                enhanced.ivRemove.setOnClickListener {
-                    getItemByLayoutPosition(holder.layoutPosition)?.let { item ->
-                        sureDelAlert(item)
-                    }
+                // 增强布局只在封面上响应：点击继续阅读，长按删除记录
+                enhanced.ivCover.setOnClickListener {
+                    currentRecord()?.let { openRecordedBook(it) }
+                }
+                enhanced.ivCover.setOnLongClickListener {
+                    currentRecord()?.let { sureDelAlert(it) }
+                    true
                 }
             }
         }

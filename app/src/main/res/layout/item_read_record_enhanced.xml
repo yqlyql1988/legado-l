@@ -14,7 +14,6 @@
         android:layout_width="48dp"
         android:layout_height="64dp"
         android:scaleType="centerCrop"
-        android:importantForAccessibility="no"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
@@ -23,12 +22,11 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="12dp"
-        android:layout_marginEnd="4dp"
         android:fillViewport="true"
         android:overScrollMode="never"
         android:scrollbars="none"
         app:layout_constraintStart_toEndOf="@id/iv_cover"
-        app:layout_constraintEnd_toStartOf="@id/iv_remove"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
         <TextView
@@ -51,7 +49,7 @@
         android:overScrollMode="never"
         android:scrollbars="none"
         app:layout_constraintStart_toStartOf="@id/book_name_scroll"
-        app:layout_constraintEnd_toStartOf="@id/tv_reading_time"
+        app:layout_constraintEnd_toStartOf="@id/reading_time_scroll"
         app:layout_constraintTop_toBottomOf="@id/book_name_scroll">
 
         <TextView
@@ -87,28 +85,29 @@
             android:textSize="13sp" />
     </HorizontalScrollView>
 
-    <TextView
-        android:id="@+id/tv_reading_time"
+    <HorizontalScrollView
+        android:id="@+id/reading_time_scroll"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
         android:layout_marginTop="4dp"
-        android:ellipsize="end"
-        android:gravity="end"
-        android:maxLines="1"
-        android:textColor="@color/primaryText"
-        android:textSize="12sp"
-        android:textStyle="bold"
+        android:overScrollMode="never"
+        android:scrollbars="none"
         app:layout_constraintWidth_percent="0.32"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/title_bottom" />
+        app:layout_constraintTop_toBottomOf="@id/book_name_scroll">
 
-    <androidx.constraintlayout.widget.Barrier
-        android:id="@+id/title_bottom"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        app:barrierDirection="bottom"
-        app:constraint_referenced_ids="book_name_scroll,iv_remove" />
+        <TextView
+            android:id="@+id/tv_reading_time"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:gravity="end"
+            android:maxLines="1"
+            android:textColor="@color/primaryText"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+    </HorizontalScrollView>
 
     <TextView
         android:id="@+id/tv_last_read_time"
@@ -122,21 +121,7 @@
         android:textSize="12sp"
         app:layout_constraintWidth_percent="0.32"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/tv_reading_time"
+        app:layout_constraintTop_toBottomOf="@id/reading_time_scroll"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintVertical_bias="0" />
-
-    <androidx.appcompat.widget.AppCompatImageButton
-        android:id="@+id/iv_remove"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
-        android:layout_marginTop="-8dp"
-        android:layout_marginEnd="-8dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:padding="10dp"
-        android:src="@drawable/ic_outline_delete"
-        android:contentDescription="@string/delete"
-        app:tint="@color/secondaryText"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
 </androidx.constraintlayout.widget.ConstraintLayout>

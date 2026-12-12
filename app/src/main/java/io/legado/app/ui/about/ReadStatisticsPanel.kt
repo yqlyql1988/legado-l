@@ -36,6 +36,7 @@ import io.legado.app.databinding.DialogReadStatisticsRankingBinding
 import io.legado.app.databinding.ItemReadStatisticsBinding
 import io.legado.app.databinding.ViewReadStatisticsHeaderBinding
 import io.legado.app.help.book.ReadHourlySummary
+import io.legado.app.help.book.ReadRecordCoverCache
 import io.legado.app.help.book.ReadStatisticsPeriod
 import io.legado.app.help.book.ReadStatisticsSnapshot
 import io.legado.app.help.book.ReadStatisticsSummary
@@ -770,7 +771,7 @@ internal class ReadStatisticsPanel(
             val row = ItemReadStatisticsBinding.inflate(activity.layoutInflater, header.trendBooks, false)
             bindBook(row, record, index, books.first().readTime,
                 readWordsSpeed(record.readWords, record.readTime))
-            row.root.setOnClickListener { activity.openRecordedBook(record) }
+            bindBookActions(row, record)
             header.trendBooks.addView(row.root)
         }
     }
@@ -888,7 +889,7 @@ internal class ReadStatisticsPanel(
                 val row = ItemReadStatisticsBinding.inflate(activity.layoutInflater, hourBooks, false)
                 bindBook(row, record, rank, selected.books.first().readTime,
                     readWordsSpeed(record.readWords, record.readTime))
-                row.root.setOnClickListener { activity.openRecordedBook(record) }
+                bindBookActions(row, record)
                 hourBooks.addView(row.root)
             }
         }
@@ -1045,7 +1046,7 @@ internal class ReadStatisticsPanel(
             val row = ItemReadStatisticsBinding.inflate(activity.layoutInflater, header.dayBooks, false)
             bindBook(row, record, index, books.first().readTime,
                 readWordsSpeed(record.readWords, record.readTime))
-            row.root.setOnClickListener { activity.openRecordedBook(record) }
+            bindBookActions(row, record)
             header.dayBooks.addView(row.root)
         }
     }
@@ -1079,6 +1080,33 @@ internal class ReadStatisticsPanel(
         row.progress.progress = (1000.0 * item.readTime / maximum.coerceAtLeast(1)).toInt()
         row.progress.progressTintList = ColorStateList.valueOf(activity.accentColor)
         activity.loadReadRecordCover(row.ivCover, item, bookshelf[item.bookName to item.author])
+    }
+
+    /** 只在封面上响应：点击继续阅读，长按删除这本书的阅读记录。 */
+    fun bindBookActions(row: ItemReadStatisticsBinding, item: ReadRecordShow) {
+        row.ivCover.contentDescription = item.bookName
+        row.ivCover.setOnClickListener { activity.openRecordedBook(item) }
+        row.ivCover.setOnLongClickListener {
+            deleteRecordDialog(item)
+            true
+        }
+    }
+
+    fun deleteRecordDialog(item: ReadRecordShow) {
+        activity.alert(R.string.delete) {
+            val author = item.displayAuthor.ifBlank { activity.getString(R.string.read_record_no_author) }
+            setMessage(activity.getString(R.string.sure_del_any, "${item.bookName} · $author"))
+            yesButton {
+                activity.lifecycleScope.launch {
+                    withContext(IO) {
+                        appDb.readRecordDao.deleteByBook(item.bookName, item.author)
+                        ReadRecordCoverCache.prune()
+                    }
+                    reload()
+                }
+            }
+            noButton()
+        }
     }
 
     internal fun bookSpeed(item: ReadRecordShow): Long = bookSpeeds[item.bookName to item.author] ?: 0L
@@ -1165,3 +1193,4 @@ internal class ReadStatisticsPanel(
         }
     }
 }
+

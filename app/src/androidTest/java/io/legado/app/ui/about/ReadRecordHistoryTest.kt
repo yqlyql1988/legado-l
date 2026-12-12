@@ -160,7 +160,7 @@ class ReadRecordHistoryTest {
             fun chooseAuthor() {
                 scenario!!.onActivity { activity ->
                     val row = checkNotNull(findRow(activity.views, book.name, legacyLabel))
-                    if (simple) row.compact.tvRemove.performClick() else row.enhanced.ivRemove.performClick()
+                    if (simple) row.compact.tvRemove.performClick() else row.enhanced.ivCover.performLongClick()
                 }
                 onView(withId(android.R.id.button3)).inRoot(isDialog()).perform(click())
                 onView(withText(removedAuthor)).inRoot(isDialog()).perform(click())
@@ -294,7 +294,7 @@ class ReadRecordHistoryTest {
         scenario!!.onActivity { it.views.recyclerView.scrollToPosition(0) }
         await { findRow(it, book.name) != null }
         // With a header, removal must still target the tapped book rather than the next row.
-        scenario!!.onActivity { findRow(it.views, book.name)!!.enhanced.ivRemove.performClick() }
+        scenario!!.onActivity { findRow(it.views, book.name)!!.enhanced.ivCover.performLongClick() }
         onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click())
         await { it.recyclerView.adapter?.itemCount == 83 && findRow(it, book.name) == null }
         assertNull(appDb.readRecordDao.getRecord(AppConst.androidId, book.name, book.author))
@@ -641,7 +641,7 @@ class ReadRecordHistoryTest {
             }
             for (selected in listOf(book, other)) {
                 scenario!!.onActivity { activity ->
-                    assertTrue(findRow(activity.views, selected.name, selected.author)!!.root.performClick())
+                    assertTrue(findRow(activity.views, selected.name, selected.author)!!.enhanced.ivCover.performClick())
                 }
                 await { opened.get() != null }
                 assertEquals(selected.bookUrl, opened.getAndSet(null)!!.getStringExtra("bookUrl"))
@@ -655,14 +655,14 @@ class ReadRecordHistoryTest {
                     findRow(activity.views, book.name, book.author)!!.compact.tvAuthor.text.toString())
                 assertEquals(context.getString(R.string.author_show, other.author),
                     findRow(activity.views, other.name, other.author)!!.compact.tvAuthor.text.toString())
-                assertTrue(findRow(activity.views, other.name, other.author)!!.root.performClick())
+                assertTrue(findRow(activity.views, other.name, other.author)!!.compact.root.performClick())
             }
             await { opened.get() != null }
             assertEquals(other.bookUrl, opened.getAndSet(null)!!.getStringExtra("bookUrl"))
             scenario!!.onActivity { select(it, R.id.menu_simple_layout) }
             await { findRow(it, book.name, book.author)?.enhanced?.root?.isVisible == true }
             scenario!!.onActivity { activity ->
-                assertTrue(findRow(activity.views, book.name, book.author)!!.enhanced.ivRemove.performClick())
+                assertTrue(findRow(activity.views, book.name, book.author)!!.enhanced.ivCover.performLongClick())
             }
             onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click())
             await { it.recyclerView.adapter?.itemCount == 1 && findRow(it, other.name, other.author) != null }
@@ -759,7 +759,7 @@ class ReadRecordHistoryTest {
         launch()
         await { findRow(it, book.name)?.enhanced?.tvChapter?.text == book.durChapterTitle }
         scenario!!.onActivity { activity ->
-            findRow(activity.views, book.name)!!.enhanced.ivRemove.performClick()
+            findRow(activity.views, book.name)!!.enhanced.ivCover.performLongClick()
         }
         instrumentation.waitForIdleSync()
         onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click())
@@ -928,7 +928,7 @@ class ReadRecordHistoryTest {
     private fun assertRecordLayout(row: ItemReadRecordDisplayBinding) {
         with(row.enhanced) {
             assertNoTextOverflow(root)
-            val views = listOf(ivCover, tvBookName, tvAuthor, tvChapter, tvReadingTime, tvLastReadTime, ivRemove)
+            val views = listOf(ivCover, tvBookName, tvAuthor, tvChapter, tvReadingTime, tvLastReadTime)
             views.forEachIndexed { index, first ->
                 val firstBounds = Rect().also(first::getHitRect)
                 views.drop(index + 1).forEach { second ->

@@ -200,7 +200,7 @@ class ReadStatisticsUiTest {
         val row = (0 until rows.childCount).map { rows.getChildAt(it) }.first {
             it.findViewById<TextView>(R.id.tv_book_name)?.text == title
         }
-        row.performClick()
+        row.findViewById<View>(R.id.iv_cover).performClick()
     }
 
     private fun <T : androidx.activity.ComponentActivity> await(scenario: ActivityScenario<T>, predicate: (T) -> Boolean) {

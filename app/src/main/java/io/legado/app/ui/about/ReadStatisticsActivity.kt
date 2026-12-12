@@ -105,11 +105,17 @@ class ReadStatisticsActivity : BaseActivity<ActivityReadStatisticsBinding>() {
                 binding, item, holder.layoutPosition - getHeaderCount(),
                 getItems().firstOrNull()?.readTime ?: 1, panel.bookSpeed(item),
             )
+            binding.ivCover.contentDescription = item.bookName
         }
 
         override fun registerListener(holder: ItemViewHolder, binding: ItemReadStatisticsBinding) {
-            binding.root.setOnClickListener {
+            // 只在封面上响应：点击继续阅读，长按删除该书阅读记录
+            binding.ivCover.setOnClickListener {
                 getItemByLayoutPosition(holder.layoutPosition)?.let { openRecordedBook(it) }
+            }
+            binding.ivCover.setOnLongClickListener {
+                getItemByLayoutPosition(holder.layoutPosition)?.let { panel.deleteRecordDialog(it) }
+                true
             }
         }
     }
