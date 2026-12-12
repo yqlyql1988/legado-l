@@ -633,11 +633,14 @@ internal class ReadStatisticsPanel(
         }
         header.rankSection.isVisible = showRankSection
         if (showRankSection) renderRankSection(summary, all)
-        // 每次切换图表先隐藏详情面板，由当前图表按需显示，避免时段视图残留趋势明细
+        // 每次切换图表先隐藏详情面板与把手，由当前图表按需显示，
+        // 避免日度时段视图残留趋势／日历把手，点击后切回月度或趋势视图
         header.selectedTrendPanel.isVisible = false
         header.selectedDayPanel.isVisible = false
         header.hourDetails.isVisible = false
         header.trendBooks.isVisible = false
+        header.toggleTrendBooks.isVisible = false
+        header.toggleDayBooks.isVisible = false
         if (showHours || period == ReadStatisticsPeriod.DAY) {
             hourly = snapshot.hourlySummary(period, year, month, if (qualifiedOnly) minimum else 0, day,
                 AppConfig.readStatisticsIntervalHours)
