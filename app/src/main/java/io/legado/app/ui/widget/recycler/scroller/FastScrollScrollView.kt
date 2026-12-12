@@ -35,6 +35,24 @@ class FastScrollScrollView @JvmOverloads constructor(
         setWillNotDraw(false)
     }
 
+    /**
+     * A detail list is measured inside a page-level RecyclerView with an
+     * unspecified height. Let short lists keep their natural height, while
+     * long lists occupy the available screen and scroll inside their own
+     * bounded area. This keeps the detail handle and scrollbar beside the
+     * list instead of turning them into a page-level scrollbar.
+     */
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) return
+        val viewport = rootView.height.takeIf { it > 0 }
+            ?: resources.displayMetrics.heightPixels
+        val maxHeight = (viewport - 96f * density).toInt().coerceAtLeast((160f * density).toInt())
+        if (measuredHeight > maxHeight) {
+            setMeasuredDimension(measuredWidth, maxHeight)
+        }
+    }
+
     private val scrollRange: Int
         get() = ((getChildAt(0)?.height ?: 0) - height).coerceAtLeast(0)
 

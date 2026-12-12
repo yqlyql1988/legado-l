@@ -6,7 +6,6 @@ import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.view.ViewGroup
-import androidx.core.view.isVisible
 import io.legado.app.R
 import io.legado.app.base.BaseActivity
 import io.legado.app.base.adapter.ItemViewHolder
@@ -27,7 +26,7 @@ class ReadStatisticsActivity : BaseActivity<ActivityReadStatisticsBinding>() {
 
     override val binding by viewBinding(ActivityReadStatisticsBinding::inflate)
     private val header by lazy {
-        ViewReadStatisticsHeaderBinding.inflate(layoutInflater, binding.content, false)
+        ViewReadStatisticsHeaderBinding.inflate(layoutInflater, binding.recyclerView, false)
     }
     private val adapter by lazy { StatisticsAdapter(this) }
     private var summary: ReadStatisticsSummary? = null
@@ -52,8 +51,7 @@ class ReadStatisticsActivity : BaseActivity<ActivityReadStatisticsBinding>() {
         singleBookName?.let {
             binding.titleBar.title = getString(R.string.read_statistics_book_title, it)
         }
-        binding.content.addView(header.root, 0)
-        binding.rankListContainer.isVisible = !isSingleBook
+        adapter.addHeaderView { header }
         binding.recyclerView.adapter = adapter
         binding.recyclerView.applyNavigationBarPadding()
         savedInstanceState?.let { panel.restoreState(it) }
@@ -90,7 +88,6 @@ class ReadStatisticsActivity : BaseActivity<ActivityReadStatisticsBinding>() {
     private fun updateRankList() {
         val current = summary ?: return
         adapter.setItems(current.books)
-        binding.rankListContainer.isVisible = !isSingleBook && current.books.isNotEmpty()
     }
 
     private inner class StatisticsAdapter(context: Context) :
@@ -105,7 +102,7 @@ class ReadStatisticsActivity : BaseActivity<ActivityReadStatisticsBinding>() {
             payloads: MutableList<Any>,
         ) {
             panel.bindBook(
-                binding, item, holder.layoutPosition,
+                binding, item, holder.layoutPosition - getHeaderCount(),
                 getItems().firstOrNull()?.readTime ?: 1, panel.bookSpeed(item),
             )
         }
