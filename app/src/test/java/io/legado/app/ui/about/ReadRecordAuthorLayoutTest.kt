@@ -16,13 +16,14 @@ class ReadRecordAuthorLayoutTest {
         val document = DocumentBuilderFactory.newInstance().newDocumentBuilder()
             .parse(layout)
         val textViews = document.getElementsByTagName("TextView")
-        val author = (0 until textViews.length)
-            .map { textViews.item(it).attributes.getNamedItem("android:id")?.nodeValue }
-            .firstOrNull { it == "@+id/tv_author" }
-        assertEquals("@+id/tv_author", author)
-
-        val source = layout.readText()
-        assertTrue(source.contains("app:layout_constraintTop_toBottomOf=\"@id/tv_author\""))
+        val byId = (0 until textViews.length).map { textViews.item(it) }
+            .associateBy { it.attributes.getNamedItem("android:id").nodeValue }
+        val authorRow = byId.getValue("@+id/tv_author").parentNode
+        val rowId = authorRow.attributes.getNamedItem("android:id").nodeValue.replace("@+id/", "@id/")
+        assertEquals("gone", authorRow.attributes.getNamedItem("android:visibility").nodeValue)
+        for (id in listOf("@+id/tv_reading_time_tag", "@+id/tv_reading_time")) {
+            assertEquals(rowId, byId.getValue(id).attributes.getNamedItem("app:layout_constraintTop_toBottomOf").nodeValue)
+        }
     }
 
     @Test
