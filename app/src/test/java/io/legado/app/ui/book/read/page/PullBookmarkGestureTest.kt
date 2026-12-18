@@ -78,6 +78,18 @@ class PullBookmarkGestureTest {
     }
 
     @Test
+    fun `short and long pulls have distinct release thresholds even with a small override`() {
+        for (trigger in listOf(1, 48, 120)) {
+            val firstShort = maxOf(trigger, 9)
+            val firstLong = maxOf(8, trigger) + 48
+            assertEquals(PullBookmarkGestureState.READY, classifyPullBookmarkGesture(0f, firstShort.toFloat(), 8, trigger))
+            assertEquals(PullBookmarkGestureState.READY, classifyPullBookmarkGesture(0f, firstLong - 1f, 8, trigger))
+            assertEquals(PullBookmarkGestureState.NOTE_READY, classifyPullBookmarkGesture(0f, firstLong.toFloat(), 8, trigger))
+            assertEquals(PullBookmarkGestureState.NONE, classifyPullBookmarkGesture(firstLong + 10f, firstLong.toFloat(), 8, trigger))
+        }
+    }
+
+    @Test
     fun `release position decides whether bookmark is toggled`() {
         val actionUp = source("app/src/main/java/io/legado/app/ui/book/read/page/ReadView.kt")
             .substringAfter("MotionEvent.ACTION_UP ->")
@@ -87,7 +99,8 @@ class PullBookmarkGestureTest {
         assertTrue(actionUp.contains("event.x - startX"))
         assertTrue(actionUp.contains("event.y - startY"))
         assertTrue(actionUp.contains("pullBookmarkDistance"))
-        assertTrue(actionUp.contains(") == PullBookmarkGestureState.READY"))
+        assertTrue(actionUp.contains("PullBookmarkGestureState.READY -> callBack.toggleBookmark()"))
+        assertTrue(actionUp.contains("PullBookmarkGestureState.NOTE_READY -> callBack.addBookmark(focusNote = true)"))
         assertFalse(actionUp.contains("pullBookmarkState == PullBookmarkGestureState.READY"))
     }
 

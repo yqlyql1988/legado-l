@@ -1142,6 +1142,8 @@
     <string name="reading_time_tag">阅读时长:</string>
     <string name="last_read_time_tag">最后阅读时间:</string>
     <string name="page_touch_slop_title">滑动翻页阈值</string>
+    <string name="release_for_bookmark_note">放開以寫備註</string>
+    <string name="pull_to_toggle_bookmark_summary">短下拉切換書籤，長下拉寫備註。捲動模式僅在章節頂部觸發。</string>
     <string name="pull_bookmark_distance_title">下拉書籤閾值</string>
     <string name="pull_bookmark_distance_dialog_title">下拉書籤閾值（0 = 預設值）</string>
     <string name="pull_bookmark_distance_summary">下拉多遠距離才會切換書籤（預設值 %s px）</string>

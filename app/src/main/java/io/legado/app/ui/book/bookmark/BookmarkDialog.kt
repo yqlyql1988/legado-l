@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.content.Intent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import androidx.lifecycle.lifecycleScope
 import io.legado.app.R
 import io.legado.app.base.BaseDialogFragment
@@ -24,9 +25,10 @@ import kotlinx.coroutines.withContext
 
 class BookmarkDialog() : BaseDialogFragment(R.layout.dialog_bookmark, true) {
 
-    constructor(bookmark: Bookmark, editPos: Int = -1) : this() {
+    constructor(bookmark: Bookmark, editPos: Int = -1, focusNote: Boolean = false) : this() {
         arguments = Bundle().apply {
             putInt("editPos", editPos)
+            putBoolean("focusNote", focusNote)
             putParcelable("bookmark", bookmark)
         }
     }
@@ -101,6 +103,11 @@ class BookmarkDialog() : BaseDialogFragment(R.layout.dialog_bookmark, true) {
             tvChapterName.text = bookmark.chapterName
             editBookText.setText(bookmark.bookText)
             editContent.setText(bookmark.content)
+            if (savedInstanceState == null && arguments.getBoolean("focusNote")) {
+                editContent.requestFocus()
+                dialog?.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
+                        WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+            }
             tvCancel.setOnClickListener {
                 dismiss()
             }

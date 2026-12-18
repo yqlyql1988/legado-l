@@ -402,7 +402,8 @@
     <string name="bookmark_removed">已删除书签</string>
     <string name="delete_page_bookmarks">当前页有 %1$d 个书签，是否全部删除？</string>
     <string name="pull_to_toggle_bookmark">下拉切换书签</string>
-    <string name="pull_to_toggle_bookmark_summary">适用于翻页模式；滚动模式仅在章节顶部触发</string>
+    <string name="pull_to_toggle_bookmark_summary">短下拉切换书签，长下拉写备注。滚动模式仅在章节顶部触发。</string>
+    <string name="release_for_bookmark_note">松手写备注</string>
     <string name="pull_bookmark_distance_title">下拉书签阈值</string>
     <string name="pull_bookmark_distance_dialog_title">下拉书签阈值（0 = 默认值）</string>
     <string name="pull_bookmark_distance_summary">下拉多远距离才会切换书签（默认值 %s px）</string>
