@@ -55,8 +55,10 @@ import java.util.Locale
 import kotlin.math.abs
 
 internal enum class PullBookmarkGestureState {
-    NONE, PULLING, READY
+    NONE, PULLING, READY, NOTE_READY
 }
+
+private const val BOOKMARK_PULL_SLOPS = 6
 
 private enum class ReplacePreviewGestureState {
     IDLE, PENDING, ACTIVE, CONSUMED
@@ -81,15 +83,16 @@ internal fun classifyPullBookmarkGesture(
     if (deltaY <= touchSlop || deltaY <= abs(deltaX)) {
         return PullBookmarkGestureState.NONE
     }
-    return if (deltaY >= triggerDistance) {
-        PullBookmarkGestureState.READY
-    } else {
-        PullBookmarkGestureState.PULLING
+    val noteDistance = maxOf(triggerDistance, touchSlop).toFloat() + touchSlop * BOOKMARK_PULL_SLOPS
+    return when {
+        deltaY >= noteDistance -> PullBookmarkGestureState.NOTE_READY
+        deltaY >= triggerDistance -> PullBookmarkGestureState.READY
+        else -> PullBookmarkGestureState.PULLING
     }
 }
 
 internal fun resolvePullBookmarkDistance(configuredDistance: Int, touchSlop: Int): Int {
-    return configuredDistance.takeIf { it > 0 } ?: touchSlop * 6
+    return configuredDistance.takeIf { it > 0 } ?: touchSlop * BOOKMARK_PULL_SLOPS
 }
 
 internal fun resolvePullBookmarkPageOffset(deltaY: Float, viewHeight: Int): Float {
@@ -219,6 +222,7 @@ class ReadView(context: Context, attrs: AttributeSet) :
     private val pullBookmarkDistance
         get() = resolvePullBookmarkDistance(AppConfig.pullBookmarkDistance, slopSquare)
     private var pullBookmarkCandidate = false
+    private val releaseForNoteHint by lazy { context.getString(R.string.release_for_bookmark_note) }
     private var pullBookmarkState = PullBookmarkGestureState.NONE
     private var pullBookmarkAnimator: ValueAnimator? = null
     private var pageSlopSquare: Int = slopSquare
@@ -282,6 +286,12 @@ class ReadView(context: Context, attrs: AttributeSet) :
         super.dispatchDraw(canvas)
         pageDelegate?.onDraw(canvas)
         autoPager.onDraw(canvas)
+        if (pullBookmarkState == PullBookmarkGestureState.NOTE_READY) {
+            selectionHintPaint.textSize = 14f * resources.displayMetrics.scaledDensity
+            selectionHintPaint.color = ChapterProvider.contentPaint.color
+            val baseline = (curPage.translationY - selectionHintPaint.ascent() - selectionHintPaint.descent()) / 2f
+            canvas.drawText(releaseForNoteHint, width / 2f, baseline, selectionHintPaint)
+        }
         if (isSelectionDragging && selectionEdgeWait.direction != 0) {
             val direction = selectionEdgeWait.direction
             val text = selectionEdgeMessage ?: context.getString(R.string.cross_page_selection_count,
@@ -394,10 +404,14 @@ class ReadView(context: Context, attrs: AttributeSet) :
                     if (pullBookmarkState != PullBookmarkGestureState.NONE ||
                         state != PullBookmarkGestureState.NONE
                     ) {
-                        pullBookmarkState = if (state == PullBookmarkGestureState.NONE) {
+                        val nextState = if (state == PullBookmarkGestureState.NONE) {
                             PullBookmarkGestureState.PULLING
                         } else {
                             state
+                        }
+                        if (pullBookmarkState != nextState) {
+                            pullBookmarkState = nextState
+                            invalidate()
                         }
                         isMove = true
                         longPressed = false
@@ -438,16 +452,18 @@ class ReadView(context: Context, attrs: AttributeSet) :
                 if (!pressDown) return true
                 pressDown = false
                 if (pullBookmarkState != PullBookmarkGestureState.NONE) {
-                    val toggleBookmark = classifyPullBookmarkGesture(
+                    val releaseState = classifyPullBookmarkGesture(
                         event.x - startX,
                         event.y - startY,
                         slopSquare,
                         pullBookmarkDistance,
-                    ) == PullBookmarkGestureState.READY
+                    )
                     resetPullBookmarkGesture()
                     pressOnTextSelected = false
-                    if (toggleBookmark) {
-                        callBack.toggleBookmark()
+                    when (releaseState) {
+                        PullBookmarkGestureState.READY -> callBack.toggleBookmark()
+                        PullBookmarkGestureState.NOTE_READY -> callBack.addBookmark(focusNote = true)
+                        else -> Unit
                     }
                     return true
                 }
@@ -627,6 +643,7 @@ class ReadView(context: Context, attrs: AttributeSet) :
 
     private fun resetPullBookmarkGesture(animatePage: Boolean = true) {
         pullBookmarkCandidate = false
+        if (pullBookmarkState == PullBookmarkGestureState.NOTE_READY) invalidate()
         pullBookmarkState = PullBookmarkGestureState.NONE
         pullBookmarkAnimator?.cancel()
         pullBookmarkAnimator = null
@@ -1426,7 +1443,7 @@ class ReadView(context: Context, attrs: AttributeSet) :
         fun showTextActionMenu()
         fun autoPageStop()
         fun openChapterList()
-        fun addBookmark()
+        fun addBookmark(focusNote: Boolean = false)
         fun toggleBookmark()
         fun changeReplaceRuleState()
         fun setReplacePreview(enabled: Boolean)

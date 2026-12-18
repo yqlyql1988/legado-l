@@ -3176,7 +3176,7 @@ class ReadBookActivity : BaseReadBookActivity(),
         }
     }
 
-    override fun addBookmark() {
+    override fun addBookmark(focusNote: Boolean) {
         val book = ReadBook.book
         val page = ReadBook.curTextChapter?.getPage(ReadBook.durPageIndex)
         if (book != null && page != null) {
@@ -3186,7 +3186,7 @@ class ReadBookActivity : BaseReadBookActivity(),
                 chapterName = page.title
                 bookText = page.bookmarkText
             }
-            showDialogFragment(BookmarkDialog(bookmark))
+            showDialogFragment(BookmarkDialog(bookmark, focusNote = focusNote))
         }
     }
 
