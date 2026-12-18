@@ -61,32 +61,34 @@ class PullBookmarkGestureTest {
     fun `only downward vertical pulls are consumed`() {
         assertEquals(
             PullBookmarkGestureState.NONE,
-            classifyPullBookmarkGesture(0f, -80f, 8, 48),
+            classifyPullBookmarkGesture(0f, -80f, 8, 48, 600f),
         )
         assertEquals(
             PullBookmarkGestureState.NONE,
-            classifyPullBookmarkGesture(80f, 40f, 8, 48),
+            classifyPullBookmarkGesture(80f, 40f, 8, 48, 600f),
         )
         assertEquals(
             PullBookmarkGestureState.PULLING,
-            classifyPullBookmarkGesture(4f, 24f, 8, 48),
+            classifyPullBookmarkGesture(4f, 24f, 8, 48, 600f),
         )
         assertEquals(
             PullBookmarkGestureState.READY,
-            classifyPullBookmarkGesture(4f, 48f, 8, 48),
+            classifyPullBookmarkGesture(4f, 48f, 8, 48, 600f),
         )
     }
 
     @Test
-    fun `short and long pulls have distinct release thresholds even with a small override`() {
-        for (trigger in listOf(1, 48, 120)) {
-            val firstShort = maxOf(trigger, 9)
-            val firstLong = maxOf(8, trigger) + 48
-            assertEquals(PullBookmarkGestureState.READY, classifyPullBookmarkGesture(0f, firstShort.toFloat(), 8, trigger))
-            assertEquals(PullBookmarkGestureState.READY, classifyPullBookmarkGesture(0f, firstLong - 1f, 8, trigger))
-            assertEquals(PullBookmarkGestureState.NOTE_READY, classifyPullBookmarkGesture(0f, firstLong.toFloat(), 8, trigger))
-            assertEquals(PullBookmarkGestureState.NONE, classifyPullBookmarkGesture(firstLong + 10f, firstLong.toFloat(), 8, trigger))
+    fun `release must reach the bottom of the usable page after a long enough pull`() {
+        fun release(start: Float, end: Float, bottom: Int = 1000, short: Int = 48): PullBookmarkGestureState {
+            val note = resolvePullBookmarkNoteDistance(start, bottom, 24, short, 8)
+            return classifyPullBookmarkGesture(0f, end - start, 8, short, note)
         }
+        assertEquals(PullBookmarkGestureState.READY, release(200f, 975f))
+        assertEquals(PullBookmarkGestureState.NOTE_READY, release(200f, 976f))
+        assertEquals(PullBookmarkGestureState.READY, release(905f, 990f, short = 1))
+        assertEquals(PullBookmarkGestureState.NOTE_READY, release(710f, 976f))
+        assertEquals(PullBookmarkGestureState.READY, release(210f, 476f, bottom = 500, short = 250))
+        assertEquals(PullBookmarkGestureState.NOTE_READY, release(100f, 476f, bottom = 500, short = 250))
     }
 
     @Test
