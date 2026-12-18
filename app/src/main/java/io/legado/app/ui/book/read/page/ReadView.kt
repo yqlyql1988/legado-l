@@ -16,6 +16,8 @@ import android.view.WindowInsets
 import android.widget.FrameLayout
 import android.widget.Magnifier
 import androidx.annotation.RequiresApi
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import io.legado.app.BuildConfig
 import io.legado.app.R
 import io.legado.app.constant.PageAnim
@@ -79,17 +81,25 @@ internal fun classifyPullBookmarkGesture(
     deltaY: Float,
     touchSlop: Int,
     triggerDistance: Int,
+    noteDistance: Float,
 ): PullBookmarkGestureState {
     if (deltaY <= touchSlop || deltaY <= abs(deltaX)) {
         return PullBookmarkGestureState.NONE
     }
-    val noteDistance = maxOf(triggerDistance, touchSlop).toFloat() + touchSlop * BOOKMARK_PULL_SLOPS
     return when {
         deltaY >= noteDistance -> PullBookmarkGestureState.NOTE_READY
         deltaY >= triggerDistance -> PullBookmarkGestureState.READY
         else -> PullBookmarkGestureState.PULLING
     }
 }
+
+internal fun resolvePullBookmarkNoteDistance(
+    startY: Float, usableBottom: Int, bottomTolerance: Int, triggerDistance: Int, touchSlop: Int,
+): Float = maxOf(
+    usableBottom - bottomTolerance - startY,
+    usableBottom * 0.25f,
+    maxOf(triggerDistance, touchSlop).toFloat() + touchSlop * BOOKMARK_PULL_SLOPS,
+)
 
 internal fun resolvePullBookmarkDistance(configuredDistance: Int, touchSlop: Int): Int {
     return configuredDistance.takeIf { it > 0 } ?: touchSlop * BOOKMARK_PULL_SLOPS
@@ -219,8 +229,8 @@ class ReadView(context: Context, attrs: AttributeSet) :
     private val selectionEdgeRunnable = Runnable { continueSelectionAtEdge() }
 
     private val slopSquare by lazy { ViewConfiguration.get(context).scaledTouchSlop }
-    private val pullBookmarkDistance
-        get() = resolvePullBookmarkDistance(AppConfig.pullBookmarkDistance, slopSquare)
+    private var pullBookmarkDistance = 0
+    private var pullBookmarkNoteDistance = 0f
     private var pullBookmarkCandidate = false
     private val releaseForNoteHint by lazy { context.getString(R.string.release_for_bookmark_note) }
     private var pullBookmarkState = PullBookmarkGestureState.NONE
@@ -384,6 +394,17 @@ class ReadView(context: Context, attrs: AttributeSet) :
                 pullBookmarkCandidate = AppConfig.pullToToggleBookmark &&
                         !pressOnTextSelected && !isAutoPage &&
                         (!isScroll || curPage.isAtChapterTop())
+                if (pullBookmarkCandidate) {
+                    val bottomInset = ViewCompat.getRootWindowInsets(this)?.getInsets(
+                        WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.mandatorySystemGestures()
+                    )?.bottom ?: 0
+                    getLocationInWindow(locationOnScreen)
+                    val usableBottom = (rootView.height - locationOnScreen[1] - bottomInset).coerceIn(0, height)
+                    pullBookmarkDistance = resolvePullBookmarkDistance(AppConfig.pullBookmarkDistance, slopSquare)
+                    pullBookmarkNoteDistance = resolvePullBookmarkNoteDistance(
+                        event.y, usableBottom, 24.dpToPx(), pullBookmarkDistance, slopSquare,
+                    )
+                }
                 pageDelegate?.onTouch(event)
                 pageDelegate?.onDown()
                 setStartPoint(event.x, event.y, false)
@@ -400,6 +421,7 @@ class ReadView(context: Context, attrs: AttributeSet) :
                         event.y - startY,
                         slopSquare,
                         pullBookmarkDistance,
+                        pullBookmarkNoteDistance,
                     )
                     if (pullBookmarkState != PullBookmarkGestureState.NONE ||
                         state != PullBookmarkGestureState.NONE
@@ -457,6 +479,7 @@ class ReadView(context: Context, attrs: AttributeSet) :
                         event.y - startY,
                         slopSquare,
                         pullBookmarkDistance,
+                        pullBookmarkNoteDistance,
                     )
                     resetPullBookmarkGesture()
                     pressOnTextSelected = false
