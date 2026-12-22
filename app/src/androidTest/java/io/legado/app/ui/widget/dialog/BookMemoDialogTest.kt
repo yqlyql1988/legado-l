@@ -8,6 +8,7 @@ import android.text.Spanned
 import android.text.TextPaint
 import android.view.View
 import android.widget.EditText
+import android.widget.SeekBar
 import android.widget.TextView
 import androidx.core.net.toUri
 import androidx.test.core.app.ActivityScenario
@@ -15,6 +16,9 @@ import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
 import androidx.test.espresso.action.ViewActions.replaceText
+import androidx.test.espresso.action.ViewActions.scrollTo
+import androidx.test.espresso.action.ViewActions.swipeDown
+import androidx.test.espresso.action.ViewActions.swipeUp
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.isCompletelyDisplayed
@@ -168,6 +172,47 @@ class BookMemoDialogTest {
         onView(withText(android.R.string.ok)).inRoot(isDialog()).perform(click())
         await { memoDialog(it)?.view?.findViewById<TextView>(R.id.memo_content)?.text?.toString() == context.getString(R.string.book_memo_empty) }
         assertEquals("", appDb.bookMemoDao.get(book.bookUrl)!!.content)
+    }
+
+    @Test fun memoDetailThumbDragsBothWaysAndTracksEdits() {
+        val text = (1..120).joinToString("\n") { "详细内容第 $it 行" }
+        val card = BookMemoCard(bookUrl = book.bookUrl, content = text)
+        appDb.bookMemoCardDao.save(card)
+        scenario = ActivityScenario.launch(Intent(context, ReadBookActivity::class.java)
+            .putExtra("bookUrl", book.bookUrl))
+        val dialog = BookMemoCardEditDialog.create(book.bookUrl, card = card)
+        scenario!!.onActivity {
+            dialog.showNow(it.supportFragmentManager, "memo-detail-scroll")
+        }
+        await { dialog.view?.findViewById<View>(R.id.memo_card_content_scroll)?.isShown == true }
+
+        // Swipe on the upright container so events pass through the outer ScrollView.
+        val track = onView(withId(R.id.memo_card_content_scroll)).inRoot(isDialog())
+        track.perform(closeSoftKeyboard(), scrollTo())
+        val root = dialog.requireView()
+        val input = root.findViewById<EditText>(R.id.memo_card_content_input)
+        val bar = root.findViewById<SeekBar>(R.id.memo_card_content_scroll_bar)
+        val outerScroll = root.scrollY
+        track.perform(swipeDown())
+        scenario!!.onActivity {
+            assertTrue(input.scrollY > bar.max * 3 / 4)
+            assertEquals(outerScroll, root.scrollY)
+        }
+        track.perform(swipeUp())
+        scenario!!.onActivity {
+            assertTrue(input.scrollY < bar.max / 4)
+            assertEquals(outerScroll, root.scrollY)
+            input.scrollTo(0, bar.max / 2)
+            assertEquals(input.scrollY, bar.progress)
+            assertEquals(text, input.text.toString())
+            input.setText("短备忘")
+        }
+        await { !bar.isShown }
+        scenario!!.onActivity { input.setText(text) }
+        await { bar.isShown && bar.max > 0 }
+        onView(withId(R.id.memo_card_save)).inRoot(isDialog()).perform(scrollTo(), click())
+        await { !dialog.isAdded }
+        assertEquals(text, appDb.bookMemoCardDao.get(card.id)?.content)
     }
 
     @Test fun actualLanArchiveRestoresMemoWithoutResurrectingClearedContent() = runBlocking {

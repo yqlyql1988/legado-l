@@ -2,13 +2,17 @@ package io.legado.app.ui.widget.dialog
 
 import android.os.Bundle
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.ArrayAdapter
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.doOnPreDraw
+import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
@@ -82,21 +86,7 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
         readerActivity?.let { it.bottomDialog++ }
         binding.root.setBackgroundColor(requireContext().getColor(R.color.background))
         binding.memoCardTitleInput.doAfterTextChanged { binding.memoCardTitleInput.error = null }
-        binding.memoCardContentInput.apply {
-            isVerticalScrollBarEnabled = true
-            isScrollbarFadingEnabled = false
-            setOnTouchListener { view, event ->
-                when (event.actionMasked) {
-                    android.view.MotionEvent.ACTION_DOWN,
-                    android.view.MotionEvent.ACTION_MOVE ->
-                        view.parent?.requestDisallowInterceptTouchEvent(true)
-                    android.view.MotionEvent.ACTION_UP,
-                    android.view.MotionEvent.ACTION_CANCEL ->
-                        view.parent?.requestDisallowInterceptTouchEvent(false)
-                }
-                false
-            }
-        }
+        bindContentScrollBar()
         binding.memoCardContentInput.setText(savedInstanceState?.getString(ARG_CONTENT).orEmpty())
         binding.memoCardTagsInput.setText(savedInstanceState?.getString(ARG_TAGS).orEmpty())
         viewLifecycleOwner.lifecycleScope.launch {
@@ -157,6 +147,44 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
             selectImage.launch { mode = HandleFileContract.IMAGE }
         }
         binding.memoCardSave.setOnClickListener { save() }
+    }
+
+    private fun bindContentScrollBar() {
+        val input = binding.memoCardContentInput
+        val container = binding.memoCardContentScroll
+        val bar = binding.memoCardContentScrollBar
+
+        // Keep the outer ScrollView from intercepting the first vertical move.
+        val keepGesture = View.OnTouchListener { view, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> view.parent.requestDisallowInterceptTouchEvent(true)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                    view.parent.requestDisallowInterceptTouchEvent(false)
+            }
+            false
+        }
+        input.setOnTouchListener(keepGesture)
+        bar.setOnTouchListener(keepGesture)
+        bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
+                if (fromUser) input.scrollTo(0, progress)
+            }
+
+            override fun onStartTrackingTouch(bar: SeekBar) = Unit
+            override fun onStopTrackingTouch(bar: SeekBar) = Unit
+        })
+
+        fun syncRange() {
+            val layout = input.layout ?: return
+            val viewport = input.height - input.totalPaddingTop - input.totalPaddingBottom
+            bar.max = (layout.height - viewport).coerceAtLeast(0)
+            bar.progress = input.scrollY
+            // Keep the text width stable when a change in wrapping toggles the bar.
+            container.isInvisible = bar.max == 0
+        }
+        input.setOnScrollChangeListener { _, _, y, _, _ -> bar.progress = y }
+        input.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> syncRange() }
+        input.doAfterTextChanged { input.doOnPreDraw { syncRange() } }
     }
 
     private fun save() {

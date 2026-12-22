@@ -19,6 +19,17 @@ class VerticalSeekBarMigrationTest {
     }
 
     @Test
+    fun memoDetailsKeepAnInteractiveVerticalScrollBar() {
+        val layout = projectFile("src/main/res/layout/dialog_book_memo_card_edit.xml").readText()
+
+        assertTrue(layout.contains("VerticalSeekBarWrapper"))
+        assertTrue(layout.contains("ThemeSeekBar"))
+        assertTrue(layout.contains("android:id=\"@+id/memo_card_content_scroll_bar\""))
+        assertTrue(layout.contains("android:rotation=\"90\""))
+        assertFalse(layout.contains("android:scrollbars=\"vertical\""))
+    }
+
+    @Test
     fun obsoleteReflectiveSeekBarImplementationIsRemoved() {
         assertFalse(
             projectFile("src/main/java/io/legado/app/ui/widget/seekbar/VerticalSeekBar.kt")
