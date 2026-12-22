@@ -62,7 +62,7 @@ jobs:
                   ["git", "diff", "--name-only", base, "HEAD"], text=True
               ).splitlines()
               android = any(
-                  (p.startswith(("app/", "modules/book/", "modules/rhino/", "gradle/"))
+                  (p.startswith(("app/", "tracker/", "modules/book/", "modules/rhino/", "gradle/"))
                    and p != "app/src/main/assets/updateLog.md")
                   or PurePosixPath(p).suffix in {".gradle", ".kts"}
                   or p in {"gradle.properties", "gradlew", "gradlew.bat", "settings.gradle",
@@ -92,7 +92,7 @@ jobs:
       - name: 测试阅读L精简配置
         run: |
           chmod +x gradlew
-          ./gradlew :app:testAppDebugUnitTest \
+          ./gradlew :app:testAppDebugUnitTest :tracker:testDebugUnitTest \
             --init-script tools/reading-l/slim-release.init.gradle \
             --init-script tools/reading-l/unit-tests.init.gradle \
             -ParmOnly=true -Pksp.incremental=false --stacktrace
@@ -104,5 +104,7 @@ jobs:
           path: |
             app/build/reports/tests/
             app/build/test-results/
+            tracker/build/reports/tests/
+            tracker/build/test-results/
           if-no-files-found: ignore
           retention-days: 14

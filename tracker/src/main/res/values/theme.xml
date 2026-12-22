@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">阅读记录L</string>
+    <string name="service_description">仅识别番茄小说可见的书名、作者、章节和阅读状态，统计时长。开启历史识别后，读取你翻看的历史列表供核对。仅保存在本机，不截屏、不联网、不代替你点击。</string>
+    <color name="toolbar">#039BE5</color>
+    <color name="action">#00659C</color>
+    <color name="surface">#FAFAFA</color>
+    <color name="primary">#DE000000</color>
+    <color name="secondary">#A6000000</color>
+    <style name="TrackerTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">@color/action</item>
+        <item name="android:windowBackground">@color/surface</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">@color/surface</item>
+    </style>
+</resources>

@@ -1,0 +1,11 @@
+<resources>
+    <color name="toolbar">#546E7A</color>
+    <color name="action">#91D6FF</color>
+    <color name="surface">#212121</color>
+    <color name="primary">#FFFFFFFF</color>
+    <color name="secondary">#B3FFFFFF</color>
+    <style name="TrackerTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">@color/action</item>
+        <item name="android:windowBackground">@color/surface</item>
+    </style>
+</resources>

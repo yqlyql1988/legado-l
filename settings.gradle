@@ -66,5 +66,6 @@ dependencyResolutionManagement {
 rootProject.name = 'legado'
 
 include ':app'
+include ':tracker'
 include ':modules:book'
 include ':modules:rhino'

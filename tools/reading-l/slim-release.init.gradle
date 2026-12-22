@@ -1,6 +1,13 @@
 // Personal 阅读L release: use the package and signing identity of the local APK.
 // Pass -ParmOnly=true when assembling to use the original APK's two ARM ABIs.
 gradle.beforeProject { project ->
+    if (project.path == ':tracker') {
+        project.pluginManager.withPlugin('com.android.application') {
+            project.extensions.getByName('androidComponents').finalizeDsl { dsl ->
+                dsl.buildTypes.getByName('release').signingConfig = dsl.signingConfigs.getByName('debug')
+            }
+        }
+    }
     if (project.path == ':app') {
         project.pluginManager.withPlugin('com.android.application') {
             project.extensions.getByName('androidComponents').finalizeDsl { androidDsl ->
