@@ -528,7 +528,8 @@ object Backup {
             zipFileName
         }
         try {
-            if (!ZipUtils.zipFiles(paths, workingZipFile.absolutePath)) return false
+            val include = memoBackupFilter(memoCardImages)
+            if (!ZipUtils.zipFiles(paths, workingZipFile.absolutePath, null, include)) return false
             when {
                 path.isNullOrBlank() -> {
                     copyBackup(workingZipFile, context.externalFiles, backupFileName)

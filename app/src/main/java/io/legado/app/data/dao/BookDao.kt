@@ -280,12 +280,7 @@ interface BookDao {
             val previousMemoOwner = getReplacedMemoBookUrl(item.name, item.author, item.bookUrl)
             insertRows(item)
             if (previousMemoOwner != null) {
-                copyNewerMemo(previousMemoOwner, item.bookUrl)
-                deleteMemo(previousMemoOwner)
-                copyMemoCards(previousMemoOwner, item.bookUrl)
-                deleteMemoCards(previousMemoOwner)
-                copyMemoCardImages(previousMemoOwner, item.bookUrl)
-                deleteMemoCardImages(previousMemoOwner)
+                moveMemos(previousMemoOwner, item.bookUrl)
             }
         }
     }
@@ -437,25 +432,12 @@ interface BookDao {
     """)
     fun copyNewerMemo(oldBookUrl: String, newBookUrl: String)
 
-    @Query("""
-        insert or replace into book_memo_cards
-            (id, bookUrl, categoryId, title, content, tags, createdAt, updatedAt, sortOrder)
-        select source.id, :newBookUrl, source.categoryId, source.title, source.content,
-            source.tags, source.createdAt, source.updatedAt, source.sortOrder
-        from book_memo_cards source where source.bookUrl = :oldBookUrl
-        and source.updatedAt > coalesce((select destination.updatedAt from book_memo_cards destination
-            where destination.id = source.id), -1)
-    """)
-    fun copyMemoCards(oldBookUrl: String, newBookUrl: String)
+    // Card and attachment IDs are global. Moving their owner preserves identity and order.
+    @Query("update book_memo_cards set bookUrl = :newBookUrl where bookUrl = :oldBookUrl")
+    fun moveMemoCards(oldBookUrl: String, newBookUrl: String)
 
-    @Query("""
-        insert or replace into book_memo_card_images
-            (id, bookUrl, cardId, fileName, thumbnailFileName, width, height, sortOrder, createdAt)
-        select source.id, :newBookUrl, source.cardId, source.fileName, source.thumbnailFileName,
-            source.width, source.height, source.sortOrder, source.createdAt
-        from book_memo_card_images source where source.bookUrl = :oldBookUrl
-    """)
-    fun copyMemoCardImages(oldBookUrl: String, newBookUrl: String)
+    @Query("update book_memo_card_images set bookUrl = :newBookUrl where bookUrl = :oldBookUrl")
+    fun moveMemoCardImages(oldBookUrl: String, newBookUrl: String)
 
     @Query("""
         insert or replace into book_memo_category_overrides
@@ -496,15 +478,19 @@ interface BookDao {
             )
         )
         if (oldBook.bookUrl != newBook.bookUrl) {
-            copyNewerMemo(oldBook.bookUrl, newBook.bookUrl)
-            deleteMemo(oldBook.bookUrl)
-            copyMemoCards(oldBook.bookUrl, newBook.bookUrl)
-            deleteMemoCards(oldBook.bookUrl)
-            copyMemoCardImages(oldBook.bookUrl, newBook.bookUrl)
-            deleteMemoCardImages(oldBook.bookUrl)
-            copyMemoCategoryOverrides(oldBook.bookUrl, newBook.bookUrl)
-            deleteMemoCategoryOverrides(oldBook.bookUrl)
+            moveMemos(oldBook.bookUrl, newBook.bookUrl)
         }
+    }
+
+    @Transaction
+    fun moveMemos(oldUrl: String, newUrl: String) {
+        if (oldUrl == newUrl) return
+        copyNewerMemo(oldUrl, newUrl)
+        deleteMemo(oldUrl)
+        moveMemoCards(oldUrl, newUrl)
+        moveMemoCardImages(oldUrl, newUrl)
+        copyMemoCategoryOverrides(oldUrl, newUrl)
+        deleteMemoCategoryOverrides(oldUrl)
     }
 
     @Query("update books set durChapterPos = :pos where bookUrl = :bookUrl")

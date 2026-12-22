@@ -75,12 +75,13 @@ object ZipUtils {
     suspend fun zipFiles(
         srcFilePaths: Collection<String>?,
         zipFilePath: String?,
-        comment: String?
+        comment: String?,
+        include: ((String) -> Boolean)? = null
     ): Boolean = withContext(IO) {
         if (srcFilePaths == null || zipFilePath == null) return@withContext false
         ZipOutputStream(FileOutputStream(zipFilePath)).use {
             for (srcFile in srcFilePaths) {
-                if (!zipFile(getFileByPath(srcFile)!!, "", it, comment))
+                if (!zipFile(getFileByPath(srcFile)!!, "", it, comment, include))
                     return@withContext false
             }
             return@withContext true
@@ -173,11 +174,13 @@ object ZipUtils {
         srcFile: File,
         rootPath: String,
         zos: ZipOutputStream,
-        comment: String?
+        comment: String?,
+        include: ((String) -> Boolean)? = null
     ): Boolean {
         var rootPath1 = rootPath
         if (!srcFile.exists()) return true
         rootPath1 = rootPath1 + (if (isSpace(rootPath1)) "" else File.separator) + srcFile.name
+        if (include?.invoke(rootPath1) == false) return true
         if (srcFile.isDirectory) {
             val fileList = srcFile.listFiles()
             if (fileList == null || fileList.isEmpty()) {
@@ -187,7 +190,7 @@ object ZipUtils {
                 zos.closeEntry()
             } else {
                 for (file in fileList) {
-                    if (!zipFile(file, rootPath1, zos, comment)) return false
+                    if (!zipFile(file, rootPath1, zos, comment, include)) return false
                 }
             }
         } else {

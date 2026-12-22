@@ -6,11 +6,12 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
@@ -22,26 +23,31 @@ import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookMemoCard
 import io.legado.app.data.entities.BookMemoCardImage
 import io.legado.app.data.entities.BookMemoCategory
-import io.legado.app.data.entities.BookMemoCategoryOverride
 import io.legado.app.data.entities.BookMemoCategoryOption
 import io.legado.app.data.entities.mergeBookMemoCategories
 import io.legado.app.databinding.DialogBookMemoCardEditBinding
 import io.legado.app.help.glide.ImageLoader
+import io.legado.app.help.storage.BookMemoDraft
+import io.legado.app.help.storage.BookMemoDraftStore
 import io.legado.app.help.storage.BookMemoImageStore
+import io.legado.app.help.storage.commitMemoImages
 import io.legado.app.ui.book.read.ReadBookActivity
 import io.legado.app.ui.file.HandleFileContract
-import io.legado.app.ui.widget.dialog.PhotoDialog
-import io.legado.app.utils.setLayout
-import io.legado.app.utils.showSoftInput
-import io.legado.app.utils.showDialogFragment
-import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.dpToPx
+import io.legado.app.utils.setLayout
+import io.legado.app.utils.showDialogFragment
+import io.legado.app.utils.showSoftInput
+import io.legado.app.utils.toastOnUi
 import io.legado.app.utils.viewbindingdelegate.viewBinding
+import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers.IO
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.UUID
 
 class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card_edit) {
     private val binding by viewBinding(DialogBookMemoCardEditBinding::bind)
@@ -55,16 +61,16 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
     private var saving = false
     private var readerActivity: ReadBookActivity? = null
     private var existingImages = emptyList<BookMemoCardImage>()
-    private val pendingImages = mutableListOf<PendingImage>()
+    private val store by lazy { BookMemoDraftStore(requireContext(), bookUrl, cardId) }
+    private val pendingImages = mutableListOf<BookMemoCardImage>()
+    private var baseline: BookMemoDraft? = null
+    private var selection = ""
+    private var writeJob: Job? = null
+    private var ready = false
     private val removedImageIds = mutableSetOf<String>()
     private val selectImage = registerForActivityResult(HandleFileContract()) { result ->
         result.uri?.let { addImage(it) }
     }
-
-    private data class PendingImage(
-        val id: String,
-        val stored: io.legado.app.help.storage.StoredBookMemoImage,
-    )
 
     override fun onStart() {
         super.onStart()
@@ -87,53 +93,52 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
         binding.root.setBackgroundColor(requireContext().getColor(R.color.background))
         binding.memoCardTitleInput.doAfterTextChanged { binding.memoCardTitleInput.error = null }
         bindContentScrollBar()
-        binding.memoCardContentInput.setText(savedInstanceState?.getString(ARG_CONTENT).orEmpty())
-        binding.memoCardTagsInput.setText(savedInstanceState?.getString(ARG_TAGS).orEmpty())
+        setBusy(true)
+        val url = bookUrl
+        val id = cardId
+        val drafts = store
         viewLifecycleOwner.lifecycleScope.launch {
-            val loaded = withContext(IO) {
-                appDb.bookMemoCategoryDao.ensureDefaults()
-                val saved = appDb.bookMemoCardDao.get(cardId).also { card = it }
-                existingImages = saved?.let { appDb.bookMemoCardImageDao.forCard(it.id) }.orEmpty()
-                val global = appDb.bookMemoCategoryDao.all()
-                val overrides = appDb.bookMemoCategoryOverrideDao.forBook(bookUrl)
-                categories = mergeBookMemoCategories(global, overrides).filter {
-                    !it.hidden || it.id == saved?.categoryId ||
-                        it.id == BookMemoCategory.UNCATEGORIZED_ID
+            val restored = try {
+                withContext(draftIO) {
+                    appDb.bookMemoCategoryDao.ensureDefaults()
+                    val saved = appDb.bookMemoCardDao.get(id)
+                    check(id.isBlank() || saved?.bookUrl == url) { getString(R.string.memo_changed) }
+                    card = saved
+                    existingImages = saved?.let { appDb.bookMemoCardImageDao.forCard(it.id) }.orEmpty()
+                    categories = mergeBookMemoCategories(
+                        appDb.bookMemoCategoryDao.all(), appDb.bookMemoCategoryOverrideDao.forBook(url)
+                    ).filter {
+                        !it.hidden || it.id == saved?.categoryId || it.id == BookMemoCategory.UNCATEGORIZED_ID
+                    }
+                    drafts.load()
                 }
-                saved
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toastOnUi(getString(R.string.book_memo_save_failed, e.localizedMessage.orEmpty()))
+                dismissAllowingStateLoss()
+                return@launch
             }
-            if (!isAdded) return@launch
-            binding.root.setBackgroundColor(requireContext().getColor(R.color.background))
-            val source = loaded ?: card
-            binding.memoCardTitleInput.setText(savedInstanceState?.getString(ARG_TITLE_VALUE)
-                ?: source?.title.orEmpty())
-            val content = savedInstanceState?.getString(ARG_CONTENT) ?: if (appendContent != null) {
-                appendMemoContent(source?.content.orEmpty(), appendContent.orEmpty())
+            val original = BookMemoDraft(
+                card?.title.orEmpty(), card?.content.orEmpty(), card?.tags.orEmpty(),
+                card?.categoryId ?: initialCategoryId ?: BookMemoCategory.UNCATEGORIZED_ID,
+                card?.updatedAt ?: 0L
+            )
+            baseline = original
+            if (restored != null && restored.baseUpdatedAt != original.baseUpdatedAt) {
+                AlertDialog.Builder(requireContext())
+                    .setMessage(R.string.memo_draft_conflict)
+                    .setPositiveButton(R.string.memo_continue_draft) { _, _ -> bindDraft(restored) }
+                    .setNegativeButton(R.string.memo_use_saved) { _, _ ->
+                        clearDraft()
+                        bindDraft(original)
+                    }
+                    .setOnCancelListener { dismiss() }
+                    .show()
             } else {
-                source?.content ?: initialContent
+                bindDraft(restored ?: original)
+                if (restored != null && savedInstanceState == null) toastOnUi(R.string.memo_draft_restored)
             }
-            binding.memoCardContentInput.setText(content)
-            binding.memoCardTagsInput.setText(savedInstanceState?.getString(ARG_TAGS)
-                ?: source?.tags.orEmpty())
-            val names = categories.map { it.name }
-            binding.memoCardCategorySpinner.adapter = ArrayAdapter(
-                requireContext(), android.R.layout.simple_spinner_item, names
-            ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
-            val selectedId = source?.categoryId
-                ?: initialCategoryId?.takeIf { id -> categories.any { it.id == id } }
-                ?: BookMemoCategory.UNCATEGORIZED_ID
-            val selected = categories.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
-            binding.memoCardCategorySpinner.setSelection(selected)
-            renderImages()
-            if (initialContent.isNotBlank() || appendContent?.isNotBlank() == true) {
-                binding.memoCardContentInput.requestFocus()
-                binding.memoCardContentInput.post { binding.memoCardContentInput.showSoftInput() }
-            } else {
-                binding.memoCardTitleInput.requestFocus()
-            }
-        }
-        binding.memoCardTitleInput.setOnFocusChangeListener { _, hasFocus ->
-            if (!hasFocus) binding.memoCardTitleInput.error = null
         }
         binding.memoCardDialogTitle.setText(
             when {
@@ -142,11 +147,129 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
                 else -> R.string.book_memo_edit_title
             }
         )
-        binding.memoCardCancel.setOnClickListener { dismiss() }
+        binding.memoCardCancel.setOnClickListener {
+            if (currentDraft() == baseline) {
+                dismiss()
+            } else {
+                AlertDialog.Builder(requireContext())
+                    .setMessage(R.string.book_memo_discard)
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.memo_discard_draft) { _, _ ->
+                        ready = false
+                        clearDraft()
+                        dismiss()
+                    }.show()
+            }
+        }
         binding.memoCardAddImage.setOnClickListener {
             selectImage.launch { mode = HandleFileContract.IMAGE }
         }
         binding.memoCardSave.setOnClickListener { save() }
+    }
+
+    private fun setBusy(busy: Boolean) = binding.run {
+        isCancelable = !busy
+        memoCardTitleInput.isEnabled = !busy
+        memoCardContentInput.isEnabled = !busy
+        memoCardTagsInput.isEnabled = !busy
+        memoCardCategorySpinner.isEnabled = !busy
+        memoCardSave.isEnabled = !busy
+        memoCardAddImage.isEnabled = !busy
+        memoCardCancel.isEnabled = !busy
+    }
+
+    private fun bindDraft(value: BookMemoDraft) = binding.run {
+        val draft = value.withSelection(appendContent ?: initialContent)
+        selection = draft.selection
+        pendingImages.clear()
+        pendingImages.addAll(draft.images)
+        removedImageIds.clear()
+        removedImageIds.addAll(draft.removed)
+        memoCardTitleInput.setText(draft.title)
+        memoCardContentInput.setText(draft.content)
+        memoCardTagsInput.setText(draft.tags)
+        memoCardCategorySpinner.adapter = ArrayAdapter(
+            requireContext(), android.R.layout.simple_spinner_item, categories.map { it.name }
+        ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+        val selected = categories.indexOfFirst { it.id == draft.categoryId }
+        memoCardCategorySpinner.setSelection(if (selected >= 0) selected else
+            categories.indexOfFirst { it.id == BookMemoCategory.UNCATEGORIZED_ID }.coerceAtLeast(0))
+        memoCardCategorySpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>, view: View?, position: Int, id: Long) {
+                scheduleDraft()
+            }
+            override fun onNothingSelected(parent: AdapterView<*>) = Unit
+        }
+        memoCardTitleInput.doAfterTextChanged { scheduleDraft() }
+        memoCardContentInput.doAfterTextChanged { scheduleDraft() }
+        memoCardTagsInput.doAfterTextChanged { scheduleDraft() }
+        renderImages()
+        ready = true
+        saving = false
+        setBusy(false)
+        if (initialContent.isNotBlank() || appendContent?.isNotBlank() == true) {
+            memoCardContentInput.requestFocus()
+            memoCardContentInput.post { memoCardContentInput.showSoftInput() }
+        } else memoCardTitleInput.requestFocus()
+        if (draft != value) persistDraft()
+    }
+
+    private fun currentDraft(): BookMemoDraft? = binding.run {
+        baseline?.copy(
+            title = memoCardTitleInput.text.toString(),
+            content = memoCardContentInput.text.toString(),
+            tags = memoCardTagsInput.text.toString(),
+            categoryId = categories.getOrNull(memoCardCategorySpinner.selectedItemPosition)?.id
+                ?: BookMemoCategory.UNCATEGORIZED_ID,
+            images = pendingImages.toList(), removed = removedImageIds.toSet(), selection = selection
+        )
+    }
+
+    private fun scheduleDraft() {
+        if (!ready || saving) return
+        writeJob?.cancel()
+        writeJob = viewLifecycleOwner.lifecycleScope.launch {
+            delay(500)
+            persistDraft()
+        }
+    }
+
+    private fun persistDraft() {
+        if (!ready || saving) return
+        val value = currentDraft() ?: return
+        val drafts = store
+        val changed = value.copy(selection = "") != baseline
+        val context = requireContext().applicationContext
+        // The last write must survive dismissal. Queue it before the next editor reads this draft.
+        CoroutineScope(draftIO).launch {
+            try {
+                if (changed) drafts.write(value) else drafts.clear()
+            } catch (e: Exception) {
+                context.toastOnUi(context.getString(R.string.book_memo_save_failed, e.localizedMessage.orEmpty()))
+            }
+        }
+    }
+
+    private fun clearDraft() {
+        writeJob?.cancel()
+        val drafts = store
+        CoroutineScope(draftIO).launch { drafts.clear() }
+    }
+
+    override fun onPause() {
+        writeJob?.cancel()
+        persistDraft()
+        super.onPause()
+    }
+
+    override fun onCancel(dialog: android.content.DialogInterface) {
+        if (ready && currentDraft() != baseline) toastOnUi(R.string.memo_draft_kept)
+        super.onCancel(dialog)
+    }
+
+    override fun onDestroyView() {
+        ready = false
+        super.onDestroyView()
     }
 
     private fun bindContentScrollBar() {
@@ -188,78 +311,76 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
     }
 
     private fun save() {
-        if (saving) return
-        val title = binding.memoCardTitleInput.text?.toString()?.trim().orEmpty()
-        val category = categories.getOrNull(binding.memoCardCategorySpinner.selectedItemPosition)
-            ?: categories.firstOrNull()
-            ?: return
+        if (saving || !ready) return
+        val value = currentDraft() ?: return
         val previous = card
-        val now = System.currentTimeMillis()
         val draft = BookMemoCard(
-            id = previous?.id ?: cardId.takeIf(String::isNotBlank)
-                ?: java.util.UUID.randomUUID().toString(),
-            bookUrl = bookUrl,
-            categoryId = category.id,
-            title = title,
-            content = binding.memoCardContentInput.text?.toString().orEmpty(),
-            tags = binding.memoCardTagsInput.text?.toString()?.trim().orEmpty(),
-            createdAt = previous?.createdAt ?: now,
-            updatedAt = now,
+            id = previous?.id ?: UUID.randomUUID().toString(),
+            bookUrl = bookUrl, categoryId = value.categoryId,
+            title = value.title.trim(), content = value.content, tags = value.tags.trim(),
         )
+        val context = requireContext().applicationContext
+        val drafts = store
+        val removed = existingImages.filter { it.id in value.removed }
+        writeJob?.cancel()
         saving = true
+        setBusy(true)
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                withContext(IO) {
-                    appDb.runInTransaction {
-                        appDb.bookMemoCardDao.save(draft)
-                        removedImageIds.forEach { imageId ->
-                            appDb.bookMemoCardImageDao.forCard(draft.id)
-                                .firstOrNull { it.id == imageId }
-                                ?.let { appDb.bookMemoCardImageDao.delete(it) }
-                        }
-                        val nextOrder = appDb.bookMemoCardImageDao.maxSortOrder(draft.id) + 1
-                        pendingImages.forEachIndexed { index, pending ->
-                            appDb.bookMemoCardImageDao.insert(
-                                BookMemoCardImage(
-                                    id = pending.id,
-                                    bookUrl = bookUrl,
-                                    cardId = draft.id,
-                                    fileName = pending.stored.fileName,
-                                    thumbnailFileName = pending.stored.thumbnailFileName,
-                                    width = pending.stored.width,
-                                    height = pending.stored.height,
-                                    sortOrder = nextOrder + index,
-                                )
-                            )
+                withContext(draftIO) {
+                    drafts.write(value)
+                    commitMemoImages(drafts.directory, BookMemoImageStore.root(context), value.images) {
+                        appDb.runInTransaction {
+                            val current = appDb.bookMemoCardDao.get(draft.id)
+                            check(current == previous) { context.getString(R.string.memo_changed) }
+                            appDb.bookMemoCardDao.save(draft)
+                            val images = appDb.bookMemoCardImageDao
+                            removed.forEach { images.delete(it) }
+                            val nextOrder = images.maxSortOrder(draft.id) + 1
+                            value.images.forEachIndexed { index, pending ->
+                                images.insert(pending.copy(
+                                    bookUrl = draft.bookUrl, cardId = draft.id, sortOrder = nextOrder + index
+                                ))
+                            }
                         }
                     }
-                    existingImages.filter { it.id in removedImageIds }
-                        .forEach { BookMemoImageStore.delete(requireContext(), it) }
+                    drafts.clear()
+                    removed.forEach { BookMemoImageStore.delete(context, it) }
                 }
-                dismiss()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                toastOnUi(getString(R.string.book_memo_save_failed, error.localizedMessage.orEmpty()))
+                ready = false
+                dismissAllowingStateLoss()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toastOnUi(getString(R.string.book_memo_save_failed, e.localizedMessage.orEmpty()))
                 saving = false
+                setBusy(false)
             }
         }
     }
 
     private fun addImage(uri: android.net.Uri) {
+        val context = requireContext().applicationContext
+        val directory = store.directory
+        setBusy(true)
         viewLifecycleOwner.lifecycleScope.launch {
-            val pending = withContext(IO) {
-                val id = UUID.randomUUID().toString()
-                BookMemoImageStore.copyFromUri(requireContext(), uri, id)?.let {
-                    PendingImage(id, it)
-                }
+            val id = UUID.randomUUID().toString()
+            val stored = try {
+                withContext(draftIO) { BookMemoImageStore.copyFromUri(context, uri, id, directory) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
             }
-            if (pending != null) {
-                pendingImages += pending
+            setBusy(false)
+            if (stored != null) {
+                pendingImages += BookMemoCardImage(
+                    id = id, fileName = stored.fileName, thumbnailFileName = stored.thumbnailFileName,
+                    width = stored.width, height = stored.height,
+                )
+                persistDraft()
                 renderImages()
-            } else {
-                toastOnUi(getString(R.string.book_memo_image_failed))
-            }
+            } else toastOnUi(getString(R.string.book_memo_image_failed))
         }
     }
 
@@ -272,6 +393,7 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
                 BookMemoImageStore.file(requireContext(), image.thumbnailFileName),
                 onRemove = {
                     removedImageIds += image.id
+                    persistDraft()
                     renderImages()
                 },
             ) {
@@ -282,23 +404,19 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
         }
         pendingImages.forEach { image ->
             addImageView(
-                BookMemoImageStore.file(requireContext(), image.stored.thumbnailFileName),
+                File(store.directory, image.thumbnailFileName),
                 onRemove = {
                     pendingImages.remove(image)
-                    BookMemoImageStore.delete(
-                        requireContext(),
-                        BookMemoCardImage(
-                            id = image.id,
-                            fileName = image.stored.fileName,
-                            thumbnailFileName = image.stored.thumbnailFileName,
-                        )
-                    )
+                    persistDraft()
+                    val directory = store.directory
+                    CoroutineScope(draftIO).launch {
+                        File(directory, image.fileName).delete()
+                        File(directory, image.thumbnailFileName).delete()
+                    }
                     renderImages()
                 },
             ) {
-                showDialogFragment(PhotoDialog(
-                    BookMemoImageStore.file(requireContext(), image.stored.fileName).absolutePath
-                ))
+                showDialogFragment(PhotoDialog(File(store.directory, image.fileName).absolutePath))
             }
         }
         binding.memoCardImages.isVisible = visibleImages.isNotEmpty() || pendingImages.isNotEmpty()
@@ -316,7 +434,7 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
             scaleType = ImageView.ScaleType.CENTER_CROP
             setOnClickListener { onClick() }
             setOnLongClickListener {
-                onRemove()
+                if (binding.memoCardSave.isEnabled) onRemove()
                 true
             }
         }
@@ -324,22 +442,13 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
         binding.memoCardImages.addView(imageView)
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        outState.putString(ARG_TITLE_VALUE, binding.memoCardTitleInput.text?.toString().orEmpty())
-        outState.putString(ARG_CONTENT, binding.memoCardContentInput.text?.toString().orEmpty())
-        outState.putString(ARG_TAGS, binding.memoCardTagsInput.text?.toString().orEmpty())
-        super.onSaveInstanceState(outState)
-    }
-
     companion object {
+        private val draftIO = IO.limitedParallelism(1)
         private const val ARG_BOOK_URL = "bookUrl"
         private const val ARG_CARD_ID = "cardId"
         private const val ARG_INITIAL_CONTENT = "initialContent"
         private const val ARG_INITIAL_CATEGORY_ID = "initialCategoryId"
         private const val ARG_APPEND_CONTENT = "appendContent"
-        private const val ARG_TITLE_VALUE = "titleValue"
-        private const val ARG_CONTENT = "content"
-        private const val ARG_TAGS = "tags"
 
         fun create(
             bookUrl: String,
@@ -353,9 +462,6 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
                     putString(ARG_CARD_ID, card?.id.orEmpty())
                     putString(ARG_INITIAL_CONTENT, initialContent)
                     putString(ARG_INITIAL_CATEGORY_ID, initialCategoryId)
-                    putString(ARG_TITLE_VALUE, card?.title)
-                    putString(ARG_CONTENT, card?.content)
-                    putString(ARG_TAGS, card?.tags)
                 }
             }
 
@@ -365,18 +471,7 @@ class BookMemoCardEditDialog : BaseDialogFragment(R.layout.dialog_book_memo_card
                     putString(ARG_BOOK_URL, bookUrl)
                     putString(ARG_CARD_ID, card.id)
                     putString(ARG_APPEND_CONTENT, appendContent)
-                    putString(ARG_TITLE_VALUE, card.title)
-                    putString(ARG_CONTENT, card.content)
-                    putString(ARG_TAGS, card.tags)
                 }
             }
-
-        private fun appendMemoContent(existing: String, addition: String): String {
-            val text = addition.trim()
-            if (text.isBlank()) return existing
-            if (existing.isBlank()) return text
-            return existing.trimEnd() + "\n\n" + text
-        }
     }
 }
-

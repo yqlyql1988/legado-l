@@ -54,6 +54,10 @@ interface BookmarkDao {
     )
     fun search(bookName: String, bookAuthor: String, key: String): List<Bookmark>
 
+    @Query("""select * from bookmarks where bookName = :name and bookAuthor = :author
+        and chapterIndex = :chapter and chapterPos >= :start and chapterPos < :end""")
+    fun onPage(name: String, author: String, chapter: Int, start: Int, end: Int): List<Bookmark>
+
     @Upsert
     fun insert(vararg bookmark: Bookmark)
 

@@ -272,6 +272,12 @@ interface ReadRecordDao {
     )
     fun dailyShow(): List<ReadRecordDailyShow>
 
+    @Query("""select coalesce(sum(daily.readTime), 0) from readRecordDaily daily
+        join readRecord history on daily.deviceId = history.deviceId
+        and daily.bookName = history.bookName and daily.author = history.author
+        where daily.readTime > 0 and daily.date >= :start and daily.date < :end""")
+    fun durationBetween(start: String, end: String): Long
+
     @Query("select * from readRecordDaily where deviceId = :deviceId and bookName = :bookName and author = :author")
     fun getDaily(deviceId: String, bookName: String, author: String): List<ReadRecordDaily>
 

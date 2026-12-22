@@ -49,12 +49,15 @@ interface BookMemoCardDao {
         ))
     }
 
-    @Query("update book_memo_cards set sortOrder = :sortOrder where id = :id and bookUrl = :bookUrl")
-    fun setSortOrder(bookUrl: String, id: String, sortOrder: Long)
+    @Query("""update book_memo_cards set sortOrder = :sortOrder, updatedAt = max(:now, updatedAt + 1)
+        where id = :id and bookUrl = :bookUrl and sortOrder != :sortOrder""")
+    fun setSortOrder(bookUrl: String, id: String, sortOrder: Long, now: Long)
 
     @Transaction
     fun reorder(bookUrl: String, orderedIds: List<String>) {
-        orderedIds.forEachIndexed { index, id -> setSortOrder(bookUrl, id, index.toLong()) }
+        // Restore uses updatedAt to merge each card, including changes to its position.
+        val now = System.currentTimeMillis()
+        orderedIds.forEachIndexed { index, id -> setSortOrder(bookUrl, id, index.toLong(), now) }
     }
 
     @Transaction

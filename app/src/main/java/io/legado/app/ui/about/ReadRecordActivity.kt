@@ -64,6 +64,8 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
 
     private val adapter by lazy { RecordAdapter(this) }
     private var dataJob: Job? = null
+    private var filterJob: Job? = null
+    private var sortedRecords: List<ReadRecordShow>? = null
     private var booksByIdentity: Map<Pair<String, String>, Book> = emptyMap()
     private var sortMode
         get() = LocalConfig.getInt("readRecordSort")
@@ -189,50 +191,68 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
             }
 
             override fun onQueryTextChange(newText: String?): Boolean {
-                initData(newText)
+                filterRecords(newText.orEmpty())
                 return false
             }
         })
     }
 
-    private fun initData(searchKey: String? = searchView.query?.toString()) {
+    private fun filterRecords(query: String) {
+        filterJob?.cancel()
+        val records = sortedRecords ?: return
+        if (query.isBlank()) {
+            showRecords(records)
+            return
+        }
+        filterJob = lifecycleScope.launch {
+            val result = withContext(kotlinx.coroutines.Dispatchers.Default) {
+                filterReadRecords(records, query)
+            }
+            showRecords(result)
+        }
+    }
+
+    private fun showRecords(records: List<ReadRecordShow>) {
+        binding.tvEmpty.isVisible = records.isEmpty()
+        adapter.setItems(records)
+    }
+
+    private fun initData() {
         dataJob?.cancel()
+        filterJob?.cancel()
+        sortedRecords = null
         dataJob = lifecycleScope.launch {
-            val (allRecords, readRecords, books, yearDuration) = withContext(IO) {
+            val (allRecords, books, yearDuration) = withContext(IO) {
                 val bookshelf = appDb.bookDao.all.sortedBy { it.durChapterTime }
                     .associateBy { it.name to it.author }
                 val all = appDb.readRecordDao.allShow
-                val filtered = if (searchKey.isNullOrBlank()) all
-                    else appDb.readRecordDao.search(searchKey)
-                val sorted = filtered.let { records ->
-                    when (sortMode) {
-                        1 -> records.sortedByDescending { it.readTime }
-                        2 -> records.sortedByDescending { it.lastRead }
-                        else -> records.sortedWith { o1, o2 ->
-                            o1.bookName.cnCompare(o2.bookName).takeIf { it != 0 }
-                                ?: o1.displayAuthor.cnCompare(o2.displayAuthor)
-                        }
+                val sorted = when (sortMode) {
+                    1 -> all.sortedByDescending { it.readTime }
+                    2 -> all.sortedByDescending { it.lastRead }
+                    else -> all.sortedWith { o1, o2 ->
+                        o1.bookName.cnCompare(o2.bookName).takeIf { it != 0 }
+                            ?: o1.displayAuthor.cnCompare(o2.displayAuthor)
                     }
                 }
-                val prefix = "${LocalDate.now().year}-"
-                val yearTime = appDb.readRecordDao.dailyShow().filter { it.date.startsWith(prefix) }.sumOf { it.readTime }
-                RecordData(all, sorted, bookshelf, yearTime)
+                val year = LocalDate.now().year
+                val duration = appDb.readRecordDao.durationBetween("$year-", "${year + 1}-")
+                RecordData(sorted, bookshelf, duration)
             }
             booksByIdentity = books
+            sortedRecords = allRecords
             val simple = AppConfig.readRecordSimpleLayout
             binding.compactSummary.isVisible = simple
             binding.enhancedSummary.root.isVisible = !simple
             binding.tvReadingTime.text = formatDuring(
                 allRecords.sumOf { it.readTime }, AppConfig.readRecordUseDays, AppConfig.readRecordShowSeconds,
             )
-            binding.tvEmpty.isVisible = readRecords.isEmpty()
             val yearLabel = getString(R.string.read_statistics_this_year, formatDuring(
                 yearDuration, AppConfig.readRecordUseDays, AppConfig.readRecordShowSeconds,
             ))
             binding.tvYearDuration.text = yearLabel
             binding.enhancedSummary.tvYearDuration.text = yearLabel
             bindSummary(allRecords)
-            adapter.setItems(readRecords)
+            filterRecords(searchView.query.toString())
         }
     }
 
@@ -261,7 +281,7 @@ class ReadRecordActivity : BaseActivity<ActivityReadRecordBinding>() {
     }
 
     private data class RecordData(
-        val all: List<ReadRecordShow>, val filtered: List<ReadRecordShow>,
+        val sorted: List<ReadRecordShow>,
         val books: Map<Pair<String, String>, Book>, val yearDuration: Long,
     )
 

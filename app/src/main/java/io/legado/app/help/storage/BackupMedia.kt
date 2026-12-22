@@ -1,9 +1,21 @@
 package io.legado.app.help.storage
 
+import io.legado.app.data.entities.BookMemoCardImage
 import io.legado.app.help.book.isLegacyPersistedCoverPath
 import java.io.File
 
 internal val backupMediaDirectoryNames = listOf("covers", "bg", readRecordCoverDirectory, "memo-images")
+
+/** Only archive attachments referenced by the same snapshot as bookMemoCardImage.json. */
+internal fun memoBackupFilter(images: List<BookMemoCardImage>): (String) -> Boolean {
+    val prefix = "memo-images" + File.separator
+    val names = hashSetOf<String>()
+    for (image in images) {
+        names.add(prefix + image.fileName)
+        names.add(prefix + image.thumbnailFileName)
+    }
+    return { path -> !path.startsWith(prefix) || path in names }
+}
 
 internal fun requiredRestoreMediaBytes(
     backupRoot: File,
