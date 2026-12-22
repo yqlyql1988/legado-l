@@ -400,6 +400,14 @@
     <string name="bookmark_add">添加书签</string>
     <string name="bookmark_added">已添加书签</string>
     <string name="bookmark_removed">已删除书签</string>
+    <string name="delete_annotated_bookmark">此书签有备注或标签，确定删除吗？</string>
+    <string name="memo_draft_restored">已恢复本机备忘草稿</string>
+    <string name="memo_draft_kept">已保留草稿，再次编辑时可继续</string>
+    <string name="memo_discard_draft">放弃草稿</string>
+    <string name="memo_changed">这张备忘已在其他地方修改。请重新打开后核对内容。</string>
+    <string name="memo_draft_conflict">草稿对应的备忘已更新。要继续编辑草稿，还是使用已保存的内容？</string>
+    <string name="memo_continue_draft">继续编辑草稿</string>
+    <string name="memo_use_saved">使用已保存内容</string>
     <string name="delete_page_bookmarks">当前页有 %1$d 个书签，是否全部删除？</string>
     <string name="pull_to_toggle_bookmark">下拉切换书签</string>
     <string name="pull_to_toggle_bookmark_summary">短下拉切换书签，长拉至页面底部写备注。滚动模式仅在章节顶部触发。</string>

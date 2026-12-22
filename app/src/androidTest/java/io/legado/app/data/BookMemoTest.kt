@@ -8,6 +8,12 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.legado.app.constant.BookType
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookMemo
+import io.legado.app.data.entities.Bookmark
+import io.legado.app.data.entities.ReadRecord
+import io.legado.app.data.entities.ReadRecordDaily
+import io.legado.app.help.storage.BookMemoDraft
+import io.legado.app.help.storage.BookMemoDraftStore
+import io.legado.app.data.entities.BookMemoCardImage
 import io.legado.app.data.entities.BookMemoCard
 import io.legado.app.data.entities.BookMemoCategory
 import io.legado.app.data.entities.BookMemoCategoryOverride
@@ -36,6 +42,60 @@ class BookMemoTest {
     @After fun cleanUp() {
         database?.close()
         context.deleteDatabase(name)
+    }
+
+    @Test fun reorderedCardsMergeWithoutChangingUnmovedRowsOrRevivingOldOrder() {
+        val db = open()
+        val book = Book(bookUrl = "https://memo/order", name = "order")
+        db.bookDao.insert(book)
+        val dao = db.bookMemoCardDao
+        val before = (0..2).map { index ->
+            BookMemoCard(id = "$index", bookUrl = book.bookUrl, title = "card $index",
+                updatedAt = 100, sortOrder = index.toLong()).also(dao::insert)
+        }
+        dao.reorder(book.bookUrl, listOf("1", "0", "2"))
+        val after = dao.byBook(book.bookUrl)
+        assertEquals(before.last(), after.last())
+        assertTrue(after.take(2).all { it.updatedAt > 100 })
+        before.forEach(dao::insert)
+        dao.restore(after)
+        dao.restore(before)
+        assertEquals(after, dao.byBook(book.bookUrl))
+    }
+
+    @Test fun pageRangeAndAnnualSummaryKeepIdentityAndCalendarBoundaries() {
+        val db = open()
+        val mark = Bookmark(1, "book", "author", 3, 10)
+        db.bookmarkDao.insert(mark, mark.copy(time = 2, chapterPos = 20),
+            mark.copy(time = 3, bookAuthor = "other"), mark.copy(time = 4, chapterIndex = 4))
+        assertEquals(listOf(mark), db.bookmarkDao.onPage("book", "author", 3, 10, 20))
+        val daily = ReadRecordDaily("d", "book", "author", "2026-12-31", 150)
+        val dao = db.readRecordDao
+        dao.insert(ReadRecord("d", "book", "author"), ReadRecord("d2", "book", "author"))
+        dao.insertDaily(daily, daily.copy(date = "2025-12-31"), daily.copy(date = "2027-01-01"),
+            daily.copy(deviceId = "d2", date = "2026-01-01"), daily.copy(author = "orphan"))
+        assertEquals(300L, dao.durationBetween("2026-", "2027-"))
+        assertEquals(0L, dao.durationBetween("2028-", "2029-"))
+    }
+
+    @Test fun draftsArePrivateAndIndependentFromSavedAttachments() {
+        val draft = BookMemoDraft("名", "内容", "tag", "人物", 10L,
+            listOf(BookMemoCardImage(fileName = "new.png", thumbnailFileName = "new.thumb.jpg")),
+            setOf("removed"), "选段")
+        val store = BookMemoDraftStore(context, name, "")
+        try {
+            store.write(draft)
+            val dir = store.directory
+            dir.resolve("interrupted.jpg").writeText("incomplete")
+            dir.resolve("new.png").writeText("pending")
+            assertEquals(draft, BookMemoDraftStore(context, name, "").load())
+            assertNull(BookMemoDraftStore(context, name, name).load())
+            assertTrue(dir.resolve("new.png").exists())
+            assertFalse(dir.resolve("interrupted.jpg").exists())
+        } finally {
+            store.clear()
+        }
+        assertFalse(store.directory.exists())
     }
 
     @Test fun migrationPreservesExistingReadingHistory() {
@@ -91,10 +151,17 @@ class BookMemoTest {
             updatedAt = 100,
         )
         db.bookMemoCardDao.save(card)
+        val image = BookMemoCardImage(bookUrl = old.bookUrl, cardId = card.id, fileName = "test.jpg")
+        db.bookMemoCardImageDao.insert(image)
         db.bookDao.replace(old, next)
+        assertEquals(image.copy(bookUrl = next.bookUrl), db.bookMemoCardImageDao.forCard(card.id).single())
         assertTrue(db.bookMemoCardDao.byBook(old.bookUrl).isEmpty())
         assertEquals(next.bookUrl, db.bookMemoCardDao.get(card.id)!!.bookUrl)
-        db.bookDao.delete(next)
+        val reimported = next.copy(bookUrl = next.bookUrl + "-reimport")
+        db.bookDao.insert(reimported)
+        assertEquals(reimported.bookUrl, db.bookMemoCardDao.get(card.id)!!.bookUrl)
+        assertEquals(reimported.bookUrl, db.bookMemoCardImageDao.forCard(card.id).single().bookUrl)
+        db.bookDao.delete(reimported)
         assertNull(db.bookMemoCardDao.get(card.id))
     }
 

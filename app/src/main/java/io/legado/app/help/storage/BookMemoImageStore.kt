@@ -26,7 +26,7 @@ object BookMemoImageStore {
 
     fun file(context: Context, fileName: String): File = File(root(context), fileName)
 
-    fun copyFromUri(context: Context, uri: Uri, imageId: String): StoredBookMemoImage? {
+    fun copyFromUri(context: Context, uri: Uri, imageId: String, directory: File): StoredBookMemoImage? {
         val resolver = context.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
@@ -37,22 +37,22 @@ object BookMemoImageStore {
             BitmapFactory.decodeStream(it, null, options)
         } ?: return null
         val extension = if (resolver.getType(uri).equals("image/png", true)) "png" else "jpg"
-        val directory = root(context).apply { mkdirs() }
+        directory.mkdirs()
         val fileName = "$imageId.$extension"
         val thumbnailFileName = "$imageId.thumb.jpg"
         val target = File(directory, fileName)
         val thumbnail = File(directory, thumbnailFileName)
         return runCatching {
             FileOutputStream(target).use { output ->
-                bitmap.compress(
+                check(bitmap.compress(
                     if (extension == "png") Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG,
                     90,
                     output,
-                )
+                ))
             }
             val thumbBitmap = scale(bitmap, THUMB_SIDE)
             FileOutputStream(thumbnail).use { output ->
-                thumbBitmap.compress(Bitmap.CompressFormat.JPEG, 82, output)
+                check(thumbBitmap.compress(Bitmap.CompressFormat.JPEG, 82, output))
             }
             if (thumbBitmap !== bitmap) thumbBitmap.recycle()
             StoredBookMemoImage(fileName, thumbnailFileName, bitmap.width, bitmap.height)

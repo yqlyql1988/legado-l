@@ -3206,17 +3206,24 @@ class ReadBookActivity : BaseReadBookActivity(),
             try {
                 val confirmDelete = bookmarkToggleMutex.withLock {
                     val pageBookmarks = withContext(IO) {
-                        appDb.bookmarkDao.getByBook(book.name, book.author).filter {
-                            it.chapterIndex == page.chapterIndex && it.chapterPos in pageStart..<pageEnd
-                        }
+                        appDb.runInTransaction(java.util.concurrent.Callable {
+                            val marks = appDb.bookmarkDao.onPage(
+                                book.name, book.author, page.chapterIndex, pageStart, pageEnd
+                            )
+                            if (marks.isNotEmpty() && !needsBookmarkConfirmation(marks) {
+                                    appDb.bookmarkTagDao.idsForBookmark(it).isNotEmpty()
+                                }) {
+                                removePageBookmarks(marks)
+                                null
+                            } else marks
+                        })
                     }
                     when {
-                        pageBookmarks.size > 1 -> pageBookmarks
-                        pageBookmarks.isNotEmpty() -> {
-                            deleteBookmarks(pageBookmarks)
+                        pageBookmarks == null -> {
+                            toastOnUi(R.string.bookmark_removed)
                             null
                         }
-
+                        pageBookmarks.isNotEmpty() -> pageBookmarks
                         else -> {
                             val bookmark = book.createBookMark().apply {
                                 chapterIndex = page.chapterIndex
@@ -3236,13 +3243,18 @@ class ReadBookActivity : BaseReadBookActivity(),
                 confirmDelete?.let { pageBookmarks ->
                     var deleteConfirmed = false
                     alert(titleResource = R.string.bookmark) {
-                        setMessage(getString(R.string.delete_page_bookmarks, pageBookmarks.size))
+                        setMessage(if (pageBookmarks.size == 1) {
+                            getString(R.string.delete_annotated_bookmark)
+                        } else getString(R.string.delete_page_bookmarks, pageBookmarks.size))
                         okButton {
                             deleteConfirmed = true
                             lifecycleScope.launch {
                                 try {
                                     bookmarkToggleMutex.withLock {
-                                        deleteBookmarks(pageBookmarks)
+                                        withContext(IO) {
+                                            appDb.runInTransaction { removePageBookmarks(pageBookmarks) }
+                                        }
+                                        toastOnUi(R.string.bookmark_removed)
                                     }
                                 } finally {
                                     bookmarkTogglePending = false
@@ -3266,11 +3278,9 @@ class ReadBookActivity : BaseReadBookActivity(),
         }
     }
 
-    private suspend fun deleteBookmarks(pageBookmarks: List<Bookmark>) {
-        withContext(IO) {
-            appDb.bookmarkDao.delete(*pageBookmarks.toTypedArray())
-        }
-        toastOnUi(R.string.bookmark_removed)
+    private fun removePageBookmarks(marks: List<Bookmark>) {
+        appDb.bookmarkDao.delete(*marks.toTypedArray())
+        appDb.readingNoteDao.deleteLocations("bookmark", marks.map { it.time })
     }
 
     private fun observeBookmarks() {
@@ -3602,4 +3612,9 @@ internal object SelectCursorGeometry {
      */
     fun touchOffset(touch: Float, leadingPadding: Int, iconSize: Int): Float =
         leadingPadding + iconSize / 2f - touch
+}
+
+internal inline fun needsBookmarkConfirmation(marks: List<Bookmark>, hasTags: (Long) -> Boolean): Boolean {
+    val mark = marks.singleOrNull() ?: return marks.isNotEmpty()
+    return mark.content.isNotBlank() || hasTags(mark.time)
 }

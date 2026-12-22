@@ -398,6 +398,14 @@
     <string name="bookmark_add">Add to Bookmarks</string>
     <string name="bookmark_added">Bookmark added</string>
     <string name="bookmark_removed">Bookmark removed</string>
+    <string name="delete_annotated_bookmark">This bookmark has a note or tags. Delete it?</string>
+    <string name="memo_draft_restored">Local memo draft restored</string>
+    <string name="memo_draft_kept">Draft kept. Open the editor to continue.</string>
+    <string name="memo_discard_draft">Discard draft</string>
+    <string name="memo_changed">This memo has changed. Reopen it to review the changes.</string>
+    <string name="memo_draft_conflict">This memo changed after you started the draft. Continue editing the draft or use the saved version?</string>
+    <string name="memo_continue_draft">Continue draft</string>
+    <string name="memo_use_saved">Use saved version</string>
     <string name="delete_page_bookmarks">This page contains %1$d bookmarks. Delete them all?</string>
     <string name="pull_to_toggle_bookmark">Pull down to toggle bookmark</string>
     <string name="pull_to_toggle_bookmark_summary">Pull to toggle a bookmark, or drag to the bottom of the page to write a note. In scroll mode, start at the top of a chapter.</string>
