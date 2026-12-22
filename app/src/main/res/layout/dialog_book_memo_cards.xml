@@ -23,14 +23,6 @@
             android:text="@string/book_memo" />
 
         <Button
-            android:id="@+id/memo_cards_book_memo"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:minHeight="48dp"
-            android:text="@string/book_memo_full" />
-
-        <Button
             android:id="@+id/memo_cards_category_manage"
             style="?android:attr/borderlessButtonStyle"
             android:layout_width="wrap_content"

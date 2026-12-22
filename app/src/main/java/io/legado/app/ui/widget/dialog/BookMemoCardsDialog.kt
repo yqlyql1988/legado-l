@@ -95,7 +95,6 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
             .build()
         if (selectionOnly) {
             binding.memoCardsEmpty.setText(R.string.book_memo_append_empty)
-            binding.memoCardsBookMemo.isVisible = false
             binding.memoCardsCategoryManage.isVisible = false
             binding.memoCardsAdd.isVisible = false
             binding.memoCardsBatch.isVisible = false
@@ -119,9 +118,6 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
         }
         binding.memoCardsCategoryManage.setOnClickListener {
             BookMemoCategoryManageDialog.create(bookUrl).show(childFragmentManager, "memo-categories")
-        }
-        binding.memoCardsBookMemo.setOnClickListener {
-            showDialogFragment<BookMemoDialog> { putString("bookUrl", bookUrl) }
         }
         viewLifecycleOwner.lifecycleScope.launch {
             withContext(IO) { appDb.bookMemoCategoryDao.ensureDefaults() }
@@ -349,6 +345,9 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
             val isExpanded = item.id in expanded
             binding.memoCardCategory.text = categoryNames[item.categoryId]
                 ?: getString(R.string.book_memo_category_empty)
+            // Reset recycled title rows before binding a new card. Long titles can be
+            // dragged horizontally inside the header when they exceed the available width.
+            binding.memoCardTitleScroll.scrollTo(0, 0)
             binding.memoCardTitle.text = item.title
             binding.memoCardSelect.isVisible = selectionMode
             binding.memoCardSelect.isChecked = item.id in selectedCardIds
@@ -396,6 +395,7 @@ class BookMemoCardsDialog : BaseDialogFragment(R.layout.dialog_book_memo_cards) 
                 }
             }
             binding.memoCardRoot.setOnClickListener { handleCardClick() }
+            binding.memoCardTitleScroll.setOnClickListener { handleCardClick() }
             // Markwon may install a movement method for Markdown links. In that
             // case the content TextView consumes the touch before it reaches the
             // card root, so forward its click to the same card handler.
