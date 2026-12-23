@@ -39,7 +39,16 @@ object DatabaseMigrations {
             migration_39_40, migration_40_41, migration_41_42, migration_42_43,
             migration_100_101, migration_104_105, migration_105_106, migration_106_107,
             migration_107_108, migration_108_109, migration_109_110, migration_115_116,
+            migration_127_128,
         )
+    }
+
+    private val migration_127_128 = object : Migration(127, 128) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            // The full-book memo feature was removed. Its table and all stored data
+            // are intentionally deleted while memo cards remain available.
+            db.execSQL("DROP TABLE IF EXISTS book_memos")
+        }
     }
 
     private val migration_115_116 = object : Migration(115, 116) {
