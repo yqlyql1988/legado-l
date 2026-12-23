@@ -131,7 +131,7 @@ class BookmarkTagDatabaseTest {
         val upgraded = Room.databaseBuilder(context, AppDatabase::class.java, name)
             .addMigrations(*DatabaseMigrations.migrations).build()
         try {
-            assertEquals(127, upgraded.openHelper.writableDatabase.version)
+            assertEquals(128, upgraded.openHelper.writableDatabase.version)
             val location = upgraded.readingNoteDao.locations().single()
             assertEquals("Quote", location.quote)
             assertEquals(17, location.chapterPos)
