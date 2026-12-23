@@ -36,7 +36,6 @@ import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
-import io.legado.app.data.entities.BookMemo
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.ReplaceRule
 import io.legado.app.data.entities.rule.ContentRule
@@ -390,7 +389,6 @@ class ReaderSourceReimportUiTest {
         val newBook = book.copy(bookUrl = "${book.bookUrl}/next", name = "Next $id",
             type = BookType.text or BookType.notShelf)
         appDb.bookDao.insert(newBook)
-        appDb.bookMemoDao.insert(BookMemo(bookUrl = newBook.bookUrl, content = "Keep new book memo"))
         val previousReader = main { it }
         val currentReader = object : ReadBook.CallBack by previousReader {
             override fun notifyBookChanged() = Unit
@@ -417,7 +415,6 @@ class ReaderSourceReimportUiTest {
                 assertSame(currentReader, ReadBook.callBack)
                 assertSame(newBook, ReadBook.book)
                 assertNotNull(appDb.bookDao.getBook(newBook.bookUrl))
-                assertEquals("Keep new book memo", appDb.bookMemoDao.get(newBook.bookUrl)?.content)
                 SystemClock.sleep(50)
             } while (SystemClock.uptimeMillis() < deadline)
         } finally {

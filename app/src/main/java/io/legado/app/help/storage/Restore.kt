@@ -16,7 +16,6 @@ import io.legado.app.data.entities.AutoTaskRule
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookGroup
 import io.legado.app.data.entities.BookHighlight
-import io.legado.app.data.entities.BookMemo
 import io.legado.app.data.entities.BookReview
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.entities.Bookmark
@@ -303,9 +302,6 @@ object Restore {
                 }
             }
             appDb.bookDao.insert(*newBooks.toTypedArray())
-        }
-        fileToListT<BookMemo>(path, "bookMemo.json")?.let { memos ->
-            appDb.bookMemoDao.restore(memos.filter { it.bookUrl in restoredBookUrls })
         }
         fileToListT<io.legado.app.data.entities.BookMemoCategory>(path, "bookMemoCategory.json")?.let {
             appDb.bookMemoCategoryDao.restore(it)

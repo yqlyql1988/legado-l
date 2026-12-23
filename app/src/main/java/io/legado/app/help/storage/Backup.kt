@@ -9,7 +9,6 @@ import io.legado.app.constant.AppLog
 import io.legado.app.constant.PreferKey
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.Book
-import io.legado.app.data.entities.BookMemo
 import io.legado.app.data.entities.BookMemoCard
 import io.legado.app.data.entities.BookMemoCardImage
 import io.legado.app.data.entities.BookMemoCategory
@@ -55,9 +54,8 @@ import java.util.concurrent.Callable
 import java.util.concurrent.TimeUnit
 import io.legado.app.model.VideoPlay.VIDEO_PREF_NAME
 
-private data class BookMemoBackupData(
+private data class BookMemoCardBackupData(
     val books: List<Book>,
-    val memos: List<BookMemo>,
     val cards: List<BookMemoCard>,
     val cardImages: List<BookMemoCardImage>,
     val categories: List<BookMemoCategory>,
@@ -67,7 +65,7 @@ private data class BookMemoBackupData(
 internal fun selectedBackupFileNames(isEnabled: (String) -> Boolean): List<String> =
     buildList {
         if (isEnabled(BackupConfig.bookshelfContentKey)) {
-            addAll(listOf("bookshelf.json", "bookGroup.json", "bookMemo.json",
+            addAll(listOf("bookshelf.json", "bookGroup.json",
                 "bookMemoCard.json", "bookMemoCardImage.json", "bookMemoCategory.json", "bookMemoCategoryOverride.json"))
         }
         if (isEnabled(BackupConfig.annotationContentKey)) {
@@ -287,9 +285,8 @@ object Backup {
             emptyList()
         }
         val backupData = appDb.runInTransaction(Callable {
-            BookMemoBackupData(
+            BookMemoCardBackupData(
                 appDb.bookDao.all,
-                appDb.bookMemoDao.all(),
                 appDb.bookMemoCardDao.all(),
                 appDb.bookMemoCardImageDao.all(),
                 appDb.bookMemoCategoryDao.all(),
@@ -297,7 +294,6 @@ object Backup {
             )
         })
         val books = backupData.books
-        val memos = backupData.memos
         val memoCards = backupData.cards
         val memoCardImages = backupData.cardImages
         val memoCategories = backupData.categories
@@ -313,7 +309,6 @@ object Backup {
             "bookshelf.json",
             backupPath,
         )
-        writeListToJson(memos, "bookMemo.json", backupPath, writeEmpty = true)
         writeListToJson(memoCards, "bookMemoCard.json", backupPath, writeEmpty = true)
         writeListToJson(memoCardImages, "bookMemoCardImage.json", backupPath, writeEmpty = true)
         writeListToJson(memoCategories, "bookMemoCategory.json", backupPath, writeEmpty = true)

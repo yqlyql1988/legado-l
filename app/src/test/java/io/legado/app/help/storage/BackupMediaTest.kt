@@ -39,7 +39,6 @@ class BackupMediaTest {
             listOf(
                 "bookshelf.json",
                 "bookGroup.json",
-                "bookMemo.json",
                 "bookMemoCard.json",
                 "bookMemoCardImage.json",
                 "bookMemoCategory.json",
@@ -61,7 +60,6 @@ class BackupMediaTest {
             listOf(
                 "bookshelf.json",
                 "bookGroup.json",
-                "bookMemo.json",
                 "bookMemoCard.json",
                 "bookMemoCardImage.json",
                 "bookMemoCategory.json",
